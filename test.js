@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),{fresh,view,act,board,tick}=require('./rules'),{api,server}=require('./server')
+const assert=require('node:assert/strict'),{fresh,view,act,board,tick,markMic}=require('./rules'),{api,server}=require('./server')
 let r
 function passIntro(){
  if(r.nightAt&&r.nightAt>Date.now()&&['混血儿行动','夜晚','用药'].includes(r.phase)){
@@ -17,7 +17,7 @@ function waitWithdrawal(){
  r.until=Date.now()-1;tick(r)
  passSkills()
 }
-function passHold(){while(['公布死讯','警长当选','警长接任'].includes(r.phase)){r.until=Date.now()-1;tick(r)}}
+function passHold(){while(['公布死讯','警长当选','警长接任','警徽移交'].includes(r.phase)){r.until=Date.now()-1;tick(r)}}
 function passSkills(){
  passHold()
  if(r.phase==='技能等待'&&r.shot<0){r.until=Date.now()-1;tick(r);passHold()}
@@ -705,13 +705,17 @@ console.log('All batch-7 checks OK')
  console.log('Sheriff 2s hold and announcement timing separated OK')
 }
 {
- init();r.roles=board(r).roles.slice();r.phase='警徽移交';r.rev++;r.badge=4;r.after='讨论';r.day=2;r.dead=[];r.answers={};r.queue=[];r.pk=[]
+ init();r.roles=board(r).roles.slice();r.phase='警徽移交';r.rev++;r.badge=4;r.after='讨论';r.day=2;r.dead=[];r.answers={};r.queue=[];r.pk=[];r.until=Date.now()+10000
  go(4,'pick',5)
+ assert.equal(r.phase,'警徽移交','选择接任者后仍需等待固定 10 秒公布')
+ assert(r.until-Date.now()>9900&&r.until-Date.now()<=10000,'警徽移交固定 10 秒')
+ assert(!r.log.some(x=>x.includes('接任警长')))
+ r.until=Date.now()-1;tick(r)
  assert.equal(r.phase,'警长接任');assert.equal(r.badge,5)
  assert(r.until-Date.now()>1900&&r.until-Date.now()<=2000,'警长接任应留 2 秒')
  r.until=Date.now()-1;tick(r)
  assert.notEqual(r.phase,'警长接任')
- console.log('Sheriff handover 2s hold OK')
+ console.log('Sheriff handover fixed 10s + 2s hold OK')
 }
 {
  const real=Date.now,base=real()
@@ -728,10 +732,14 @@ console.log('All batch-7 checks OK')
  init();r.roles=board(r).roles.slice();r.dead=[];r.phase='混血儿行动';r.rev++;r.answers={};r.queue=[]
  assert.equal(get(0).model,-1)
  go(4,'pick',6)
- assert.equal(get(0).model,6,'所有玩家应看到混血儿的偶像')
- assert.equal(get(6).model,6)
- assert(r.log.some(x=>x.includes('偶像')&&x.includes('7号')),'本局记录应显示偶像信息')
- console.log('Mixed-blood idol tag and log OK')
+ assert.equal(get(4).model,6,'仅混血儿本人可见榜样')
+ assert.equal(get(0).model,-1,'其他玩家不可见榜样')
+ assert.equal(get(6).model,-1,'榜样本人也不可见')
+ assert.equal(view(r,'observer',12).model,-1)
+ assert(get(4).log.some(x=>x.includes('偶像')&&x.includes('7号')),'混血儿本局记录应显示偶像信息')
+ assert(!get(0).log.some(x=>x.includes('偶像')),'其他玩家记录不应出现偶像信息')
+ assert(r.notes[4].includes('偶像'))
+ console.log('Mixed-blood idol only visible to owner OK')
 }
 {
  const room=api({op:'create',bots:10}),code=room.code
@@ -767,3 +775,72 @@ console.log('All batch-7 checks OK')
  console.log('Batch-8 frontend/audio assets OK')
 }
 console.log('All batch-8 checks OK')
+
+// 本批：警徽移交固定10s/超时撕毁、删除归票PK语音、警下开麦检测、白神/猎人标注、胜负已定跳过技能等待
+{
+ const real=Date.now;let ms=real()
+ try{
+  Date.now=()=>ms
+  init();r.roles=board(r).roles.slice();r.phase='警徽移交';r.rev++;r.badge=4;r.after='讨论';r.day=2;r.dead=[4];r.answers={};r.queue=[];r.pk=[];r.until=ms+10000
+  assert(get(4).task.targets.includes(5)&&!get(4).task.targets.includes(4),'不能把警徽移交给自己')
+  ms+=9999;tick(r);assert.equal(r.phase,'警徽移交')
+  ms++;tick(r)
+  assert.equal(r.badge,-1);assert(r.log.includes('警徽已撕毁'));assert.notEqual(r.phase,'警徽移交')
+  console.log('Handover timeout default tear OK')
+ }finally{Date.now=real}
+}
+{
+ const real=Date.now;let ms=real()
+ try{
+  Date.now=()=>ms
+  init();r.roles=board(r).roles.slice();r.day=2;r.phase='讨论';r.rev++;r.badge=-1;r.dead=[];r.answers={};r.queue=[2,5];r.until=ms+120000;r.speechAt=ms
+  tick(r);assert.equal(r.queue[0],2);assert(!r.dead.includes(2))
+  r.speechAt=ms-60000;r.until=ms+60000
+  tick(r)
+  assert(r.dead.includes(2),'剩余 60 秒仍未开麦应自动过麦并移出本局')
+  assert.equal(r.causes[2],'未开麦')
+  assert.equal(r.queue[0],5)
+  assert(!r.log.some(x=>x.includes('等待玩家发动技能')))
+  assert.equal(r.until-ms,120000,'下一位应重新获得 120 秒发言')
+  markMic(r,5);r.speechAt=ms-60000;r.until=ms+60000
+  tick(r)
+  assert(!r.dead.includes(5));assert.equal(r.phase,'讨论')
+  console.log('Mic-off at 60s remaining removes speaker OK')
+ }finally{Date.now=real}
+}
+{
+ init();r.roles=board(r).roles.slice();r.day=2;r.phase='夜晚';r.rev++;r.dead=[0,1,2,3,4,6,7,8,9,10];r.answers={5:11};r.knifeSeq={};r.knife=-1;r.toxic=-1;r.save=false;r.poison=false;r.queue=[];r.badge=-1;r.until=Date.now()-1
+ tick(r)
+ assert(r.dead.includes(11));assert.equal(r.phase,'公布死讯')
+ assert.equal(r.dawnSteps,null,'胜负已定不应再等待技能')
+ passHold()
+ assert.equal(r.phase,'结束');assert.equal(r.winner,'狼人')
+ assert(!r.log.some(x=>x.includes('等待玩家发动技能')))
+ console.log('Win condition checked before skill wait OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.day=1;r.phase='投票';r.rev++;r.answers={};for(let i=0;i<12;i++)r.answers[i]=11
+ r.queue=[];r.badge=-1;r.guide=-1;r.pk=[];r.dead=[0,1,2,3,4,6,7,8,9,10];r.until=Date.now()-1
+ tick(r)
+ assert.equal(r.phase,'首夜遗言');assert.deepEqual(r.queue,[11])
+ go(11,'advance')
+ assert.equal(r.phase,'结束');assert.equal(r.winner,'狼人')
+ assert(!r.log.some(x=>x.includes('等待玩家发动技能')),'首日出局达成胜负后不再等待技能')
+ console.log('Day1 win keeps last words but skips skill wait OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.roles[9]='白痴';r.fool=9;r.dead=[9];r.roles[2]='猎人';r.gunners=[2]
+ assert.equal(get(0).seats[9].foolFlipped,true)
+ assert.equal(get(0).seats[8].foolFlipped,false)
+ assert.equal(get(0).seats[2].hunterShot,true)
+ assert.equal(get(1).seats[3].hunterShot,false)
+ const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
+ assert(html.includes('foolTag')&&html.includes("ft.textContent='白神'"),'白痴翻牌应标注白神')
+ assert(html.includes('hunterTag')&&html.includes("ht.textContent='猎人'"),'猎人开枪应标注猎人')
+ assert(!html.includes('[44,'),'已删除 警长归票X号Y号PK 语音')
+ assert(html.includes('Array.isArray(s.guide))prefix.push([45'),'平票归票只保留警长票变一票')
+ assert(html.includes("s.phase==='公布死讯'||s.phase==='警徽移交')key=''"),'警徽移交开始时不应提前播报')
+ assert(html.includes('mic:!!stream'),'应上报开麦状态')
+ console.log('Fool/Hunter badges and voice cleanup OK')
+}
+console.log('All batch-9 checks OK')

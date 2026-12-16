@@ -1,5 +1,5 @@
 const http=require('node:http'),fs=require('node:fs'),{randomBytes,randomInt}=require('node:crypto')
-const {fresh,act,view,channel,canTalk,tick,check}=require('./rules')
+const {fresh,act,view,channel,canTalk,tick,check,markMic}=require('./rules')
 const rooms=new Map(),token=()=>randomBytes(20).toString('hex')
 const ice=JSON.parse(process.env.ICE_SERVERS||'[{"urls":"stun:stun.l.google.com:19302"}]')
 function bots(r,robot){
@@ -134,6 +134,7 @@ function api(e){
  act(r,id,{op:'start',rev:0})
  }
  room.time=seen[i]=Date.now()
+ markMic(r,i,e.mic)
  tick(r)
  room.listening[i]=!!e.listen; if(op==='signal'){
  const j=e.to
