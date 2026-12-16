@@ -496,3 +496,34 @@ console.log('All batch-3 checks OK')
  console.log('Eliminated player listens to speeches and wolf voice OK')
 }
 console.log('All batch-4 checks OK')
+
+// 本批：上警可退水、出局夜间全时段听狼队、黎明播报数据
+{
+ init();r.phase='上警';r.rev++;r.answers={};r.until=Date.now()+15000;r.badge=-1
+ go(3,'pick',-1)
+ assert.equal(get(3).canWithdraw,true,'上警选择上警后应可退水')
+ go(3,'withdraw')
+ assert.equal(r.answers[3],-2,'上警退水应改回不上警');assert.equal(get(3).canWithdraw,false)
+ assert(r.log.some(x=>x.includes('4号退水')))
+ console.log('Withdraw during 上警 OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.dead=[1];r.phase='讨论'
+ assert.equal(get(1).channel,'发言席')
+ for(const p of ['混血儿行动','夜晚','用药']){
+  r.phase=p;assert.equal(get(1).channel,'狼队','出局玩家在'+p+'阶段应能听狼队语音')
+ }
+ console.log('Dead player hears wolves through all night phases OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.save=false;r.poison=false
+ r.day=2;r.phase='夜晚';r.until=Date.now()-1;r.knife=-1;r.toxic=-1;r.answers={};r.answers[r.roles.indexOf('狼人')]=5
+ tick(r)
+ assert.equal(r.dawnSeq,1);assert.deepEqual(get(0).dawnOut,[5])
+ r.until=Date.now()-1;tick(r);assert.equal(r.phase,'讨论')
+ r.day=3;r.phase='夜晚';r.until=Date.now()-1;r.knife=-1;r.toxic=-1;r.answers={};r.save=false;r.poison=false
+ tick(r)
+ assert.equal(r.dawnSeq,2);assert.deepEqual(get(0).dawnOut,[])
+ console.log('Dawn seq/deaths exposure OK')
+}
+console.log('All batch-5 checks OK')

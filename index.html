@@ -311,8 +311,9 @@ async function send(op,target){
  lastOK=Date.now();nextPoll=lastOK+(a.s.phase==='候场'&&!listen?2800:listen&&a.s.channel?350:1250); const change=s?.rev!==a.s.rev
  const entering=!document.body.classList.contains('play')||op==='resume'
  const stageKey=s&&[s.round,s.day,s.phase,s.speaker].join('/')
- if(change){if(s&&s.round!==a.s.round){$('report').close();$('card').close();$('judge').close();stopCue();shown=false}markMode=false;reset();acked.clear();if($('marker').open)$('marker').close()}
+ if(change){if(s&&s.round!==a.s.round){$('report').close();$('card').close();$('judge').close();stopCue();shown=false;dawnSeen=0;dawnDeclare=0}markMode=false;reset();acked.clear();if($('marker').open)$('marker').close()}
  s=a.s;if(!s.order){s.order=[];s.listeners=[];s.count=s.seats.length;s.owner=s.me===0;s.swap=null;s.audience=0;s.legacy=true}demo=a.demo;ice=a.ice;offset=a.now-Date.now()
+ if(entering||!reading){dawnSeen=s.dawnSeq||0;dawnDeclare=0}
  document.body.classList.add('play');document.body.classList.toggle('night',['夜晚','混血儿行动','用药'].includes(s.phase));$('home').hidden=true;$('table').hidden=false
  const nextKey=[s.round,s.day,s.phase,s.speaker].join('/')
  if(readNight(nightPhase(s.phase),s))showDark()
@@ -395,7 +396,7 @@ function sayCue(line){
  u.lang='zh-CN';u.voice=synth.getVoices().find(v=>v.voiceURI===$('tone').value)||null
  u.rate=+$('speed').value;u.volume=+$('loud').value;synth.speak(u)
 }
-let previousCall='',nightId='',privateKey=''
+let previousCall='',nightId='',privateKey='',dawnSeen=0,dawnDeclare=0
 const soundPath=id=>'/judge/'+id+'.mp3?jm2'
 const music=new Audio(soundPath(43))
 music.loop=true
@@ -422,15 +423,35 @@ async function speak(key=s.phase,preview=false){
  const night=['混血儿行动','夜晚','用药'].includes(key)
  const id=night?JSON.stringify([auth.code,s.round,s.day]):''
  const prefix=[]
- if(night&&nightId!==id){music.currentTime=0}
- if(!night&&nightId&&!['上警','退水与自爆','结束','候场'].includes(key))prefix.push([24,'天亮了，请查看昨夜的结果'])
+ let dawnNow=false
+ if(s.dawnSeq&&s.dawnSeq!==dawnSeen){
+  dawnSeen=s.dawnSeq;dawnNow=true
+  const out=s.dawnOut||[]
+  if(out.length){
+   prefix.push([48,'昨夜'])
+   for(const n of out)prefix.push([53+n,(n+1)+'号'])
+   prefix.push([50,'玩家倒牌'])
+   for(let k=0;k<out.length;k++)prefix.push([46,'等待玩家发动技能'])
+   dawnDeclare=s.day===1?51:52
+   if(s.phase==='技能等待')key=''
+  }else{
+   prefix.push([null,600],[49,'平安夜'])
+   dawnDeclare=0
+  }
+ }else if(dawnDeclare&&s.phase!=='技能等待'){
+  const d=dawnDeclare;dawnDeclare=0
+  prefix.push([d,d===51?'请发表遗言':'没有遗言'])
+  if(d===51&&s.phase==='首夜遗言')key=''
+ }
+ if(night&&nightId!==id){prefix.push([s.day===1?38:23,'天黑请闭眼']);music.currentTime=0}
+ if(!night&&!dawnNow&&nightId&&!['上警','退水与自爆','结束','候场'].includes(key))prefix.push([24,'天亮了，请查看昨夜的结果'])
  if(!night&&ai&&key==='投票'&&s.guide!=null){
   if(Array.isArray(s.guide))prefix.push([44,'警长归票两人平票 PK，警长票按一票计'],[45,'警长票变为一票'])
   else if(s.guide>=0)prefix.push([14,'警长归票 '+s.guide])
  }
  nightId=id;privateKey=night?nightCue(s):'';syncMusic()
  if(night){key=privateKey;line=key?({狼人行动:'请狼人睁眼，选择目标',预言家行动:'请预言家睁眼，进行查验',混血儿行动:'请混血儿睁眼，选择榜样',用药:'请女巫睁眼，决定是否用药'})[key]:''}
- for(const [num,msg] of prefix){if(ai)paths.push(soundPath(num));else sayCue(msg)}
+ for(const [num,msg] of prefix){if(num===null){if(ai)paths.push(msg);continue}if(ai)paths.push(soundPath(num));else sayCue(msg)}
  if(!key&&!paths.length)return
  }
  const file=key&&await clipStore('get',key).catch(()=>null)
@@ -456,7 +477,9 @@ async function speak(key=s.phase,preview=false){
  else if(file&&!preview&&s.winner)sayCue(s.winner+'阵营获胜')
  return
  }
- const src=paths.shift();a.src=src
+ const src=paths.shift()
+ if(typeof src==='number'){setTimeout(next,src);return}
+ a.src=src
  a.playbackRate=+$('speed').value*(/\/judge\/(?:2|39)\.mp3(?:\?|$)/.test(src)?0.8:1)
  a.play().catch(err=>{
  if(token!==narration)return
@@ -684,7 +707,7 @@ function render(){
  text('role',(s.owner?'♛ 房主 · ':'')+(s.watch?'观战中 · 仅接收公开信息':(s.me+1)+' 号　'+s.role+'　'+(s.alive?'':'已出局 ')+s.note))
  const pack=s.seats.filter(a=>a?.pack).map(a=>a.n+'号'+(a.dead?'（出局）':''))
  $('pack').hidden=!pack.length
- text('pack','狼队友 · '+pack.join('、')+(s.channel==='狼队'?'　｜　仅存活狼人可听见狼队语音':''))
+ text('pack','狼队友 · '+pack.join('、')+(s.channel==='狼队'?'　｜　狼队语音 · 出局玩家也可收听':''))
  text('prompt',s.winner?s.winner+'阵营获胜'+(s.watch?'':' · 你已'+s.result):s.speaker>=0?(s.speaker+1)+' 号发言':s.task?.prompt||(s.phase==='退水'?(s.seats[s.me]?.hand==='down'?'已退水':'等待退水结束'):s.phase==='退水与自爆'?'退水或自爆，倒计时后直接投票':s.phase==='候场'?'已入座 '+s.count+' / 12':'等待其他玩家行动'))
  const lobby=s.phase==='候场'
  const order=s.order.length?s.direction+' · '+s.order.map(i=>i+1).join(' → '):lobby?(s.pending?'换座申请已发送，等待对方同意':s.watch?'点空位入座':'点空位换座，点其他玩家申请互换'):''
@@ -819,7 +842,7 @@ function render(){
  $('grid').append(slot)
  }
  for(const b of s.task?.buttons||[])add(b.label,()=>pick(b.value,b.label))
- if(s.canWithdraw&&s.phase==='竞选发言')add('退水',()=>send('withdraw'),'red')
+ if(s.canWithdraw&&['竞选发言','上警'].includes(s.phase))add('退水',()=>send('withdraw'),'red')
  if(s.owner&&lobby&&s.count===12)add('发牌开局',()=>send('start'))
 
  $('done').hidden=s.speaker!==s.me
