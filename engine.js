@@ -42,7 +42,7 @@ function guide(r,target){
 }
 function duration(r){return r.phase!=='首夜遗言'&&r.queue[0]===r.badge?150000:120000}
 function phase(r,p,selected){
- r.phase=p;r.rev++;r.answers={};r.knifeSeq={};r.queue=[];r.until=votes.includes(p)?Date.now()+(p==='上警'?SIGNUP_MS:VOTE_MS):0
+ r.phase=p;r.rev++;r.answers={};r.knifeSeq={};r.queue=[];r.victim=-1;r.victimStage='';r.until=votes.includes(p)?Date.now()+(p==='上警'?SIGNUP_MS:VOTE_MS):0
  if(speeches[p]){
  const election=p==='警长 PK 发言'
  const prior=election?r.electionOrder:r.discussionOrder
@@ -67,6 +67,7 @@ function phase(r,p,selected){
 function advance(r){
  if(r.phase==='首夜遗言'){
  record(r,'遗言',r.queue.shift())
+ if(r.dawnSteps)return enterDawnStep(r)
  if(!r.queue.length)return settle(r)
  r.rev++;r.until=Date.now()+120000;return
  }
@@ -196,7 +197,7 @@ function view(r,id,observer=-1){
  const wolfHistory=r.roles[i]==='狼人'?(r.history||[]).filter(x=>x.picks).map(({day,to,picks,at})=>({day,to,picks,at})):undefined
  return {wolfHistory,ballots:r.ballots||[],review:end?r.history:undefined,phase:r.phase,day:r.day,rev:r.rev,me:i<0?observer:i,watch:i<0,order:r.queue||[],direction:r.direction||"",alive:a,role:r.roles[i]||'未发牌',note:r.notes[i]||'',log:r.log,task:task(r,i),name:b.name,size:b.roles.length,
  canWithdraw:(r.candidates||[]).includes(i)&&['竞选发言','退水','退水与自爆'].includes(r.phase),guide:r.guide??null,
- dawnSeq:r.dawnSeq||0,dawnOut:(r.dawnOut||[]).slice().sort((a,b)=>a-b),ghostWolf,notes:i>=0&&r.roles[i]==='女巫'?(r.witchLog||[]).slice():[],
+ dawnSeq:r.dawnSeq||0,dawnOut:(r.dawnOut||[]).slice().sort((a,b)=>a-b),victim:r.victim??-1,victimStage:r.victimStage||'',victimSeq:r.victimSeq||0,ghostWolf,notes:i>=0&&r.roles[i]==='女巫'?(r.witchLog||[]).slice():[],
  intro:r.nightAt&&timed(r)&&Date.now()<r.nightAt?r.nightAt:0,
  channel:channel(r,i<0?observer:i),mic:i>=0&&canTalk(r,i),speaker:r.queue?.[0]??-1,until:r.until||0,
  blast:a&&r.roles[i]==='狼人'&&!['结束','候场','技能等待','警徽移交','首夜遗言','混血儿行动','夜晚','用药'].includes(r.phase),
@@ -217,6 +218,7 @@ function tally(r,entries,wolf=false){
  return ties.length===1?ties[0]:wolf&&ties.length?ties[randomInt(ties.length)]:-1
 }
 function settle(r){
+ r.dawnSteps=null;r.victim=-1;r.victimStage=''
  if(r.words?.length){
  const q=r.words;r.words=null;phase(r,'首夜遗言');r.queue=q;r.direction='依次遗言';r.until=Date.now()+120000
  r.log.push('首夜遗言 · '+q.map(seat).join(' → '));return
@@ -231,15 +233,39 @@ function settle(r){
  }
  r.day++;r.knife=r.toxic=-1;const now=Date.now();phase(r,'夜晚');r.nightAt=now+NIGHT_INTRO_MS;r.until=r.nightAt+45000
 }
+function enterDawnStep(r){
+ if(!r.dawnSteps?.length){r.dawnSteps=null;r.victim=-1;r.victimStage='';return settle(r)}
+ const st=r.dawnSteps.shift(),stage=st.stage
+ if(stage==='words'){
+  phase(r,'首夜遗言');r.queue=[st.seat];r.direction='依次遗言';r.until=Date.now()+120000
+  r.log.push('首夜遗言 · '+seat(st.seat))
+ }else{
+  phase(r,'技能等待');r.until=Date.now()+SKILL_MS
+  r.shot=st.seat>=0&&r.roles[st.seat]==='猎人'&&st.seat!==r.toxic?st.seat:-1
+  r.poisonedShot=st.seat>=0&&r.roles[st.seat]==='猎人'&&st.seat===r.toxic?st.seat:-1
+  r.log.push('等待玩家发动技能 · '+seat(st.seat)+' · 10 秒')
+ }
+ r.victim=st.seat;r.victimStage=stage;r.victimSeq=(r.victimSeq||0)+1
+}
 function deaths(r,list,after,night=after==='讨论',skill=true){
  r.after=after
  const out=[...new Set(list.filter(i=>i>=0&&!r.dead.includes(i)))]
  if(night)r.dawnOut=out.slice()
- lastWords(r,...out)
+ const steps=night&&after==='讨论'&&out.length>1
+ if(steps)r.words=null
+ else lastWords(r,...out)
  for(const i of out)(r.causes??={})[i]=!night?'放逐':i===r.toxic?'毒出局':'狼刀出局'
  record(r,out.length?out.map(seat).join('、')+'出局':night?'平安夜':'无人放逐')
  r.dead.push(...out)
  r.log.push('第'+r.day+(night?'夜':'天')+' · '+(out.length?out.sort((a,b)=>a-b).map(seat).join('、')+'出局':'无人出局'))
+ if(steps){
+  r.dawnSteps=[]
+  for(const v of out.slice().sort((a,b)=>a-b)){
+   if(r.day===1)r.dawnSteps.push({seat:v,stage:'words'})
+   r.dawnSteps.push({seat:v,stage:'skill'})
+  }
+  return enterDawnStep(r)
+ }
  r.shot=out.find(i=>r.roles[i]==='猎人'&&i!==r.toxic)??-1
  r.poisonedShot=out.find(i=>r.roles[i]==='猎人'&&i===r.toxic)??-1
  if(out.length&&skill){phase(r,'技能等待');r.until=Date.now()+SKILL_MS;r.log.push('等待玩家发动技能 · 10 秒')}
@@ -294,9 +320,16 @@ function resolve(r){
  r.off=all(r).filter(i=>r.answers[i]===-2)
  return election(r)
  case '警长投票':case '警长复投':case '放逐复投':case '投票':return ballot(r,entries)
- case '技能等待':
- record(r,v>=0?'猎人带走':'不开枪',r.shot,v);if(v>=0){lastWords(r,v);(r.causes??={})[v]='猎人带走';r.dead.push(v);r.log.push('猎人带走'+seat(v))}
+ case '技能等待':{
+ record(r,v>=0?'猎人带走':'不开枪',r.shot,v)
+ if(v>=0){
+  ;(r.causes??={})[v]='猎人带走';r.dead.push(v);r.log.push('猎人带走'+seat(v))
+  if(r.dawnSteps){if(r.day===1)r.dawnSteps.unshift({seat:v,stage:'words'})}
+  else lastWords(r,v)
+ }
+ if(r.dawnSteps)return enterDawnStep(r)
  return settle(r)
+ }
  case '警徽移交':
  record(r,v<0?'撕毁警徽':'移交警徽',r.badge,v);r.badge=v;r.log.push(v<0?'警徽已撕毁':seat(v)+'接任警长');return settle(r)
  }

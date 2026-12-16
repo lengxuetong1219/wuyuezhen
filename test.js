@@ -301,16 +301,33 @@ console.log('Private seer badges OK')
 
 {
  init();r.roles=board(r).roles.slice();vote(()=>5);vote(i=>i===0?5:9);vote(()=>10);vote(()=>-2)
- assert.deepEqual(r.queue,[9,10]);assert.equal(r.phase,'首夜遗言')
- assert(!get(10).mic&&get(9).mic);assert.equal(view(r,'watch',12).review,undefined)
+ assert.equal(r.victim,9,'双死先结算第一位');assert.equal(r.victimStage,'words')
+ assert.deepEqual(r.queue,[9]);assert.equal(r.phase,'首夜遗言')
+ assert(get(9).mic&&!get(10).mic);assert.equal(view(r,'watch',12).review,undefined)
  assert(!get(9).seats[5].identity)
- r.until=Date.now()-1;tick(r);assert(get(10).mic&&!get(9).mic)
- assert(r.until>Date.now()+119000);go(10,'advance');assert.equal(r.phase,'讨论')
+ const seq0=r.victimSeq
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'技能等待');assert.equal(r.victim,9);assert.equal(r.victimStage,'skill')
+ assert(r.victimSeq>seq0);assert(r.until-Date.now()>9900&&r.until-Date.now()<=10000,'第一位技能等待 10 秒')
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'首夜遗言');assert.equal(r.victim,10);assert.deepEqual(r.queue,[10])
+ assert(get(10).mic&&!get(9).mic);assert(r.until>Date.now()+119000,'第二位遗言 120 秒')
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'技能等待');assert.equal(r.victim,10)
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'讨论')
  assert(r.history.some(x=>x.action==='用毒'&&x.to===10))
+ console.log('Double death sequential last-words/skill order OK')
+}
+function passDawn(){
+ for(let k=0;k<8&&['首夜遗言','技能等待'].includes(r.phase);k++){
+  if(r.phase==='首夜遗言'){while(r.queue.length)go(r.queue[0],'advance')}
+  else if(r.shot<0){r.until=Date.now()-1;tick(r)}
+ }
 }
 for(const double of [true,false]){
  init();r.roles=board(r).roles.slice();vote(()=>5);vote(i=>i===0?5:9);vote(()=>double?10:-2);vote(i=>i===0?-1:-2)
- if(double)finish()
+ if(double)passDawn()
  assert.deepEqual(get(0).task.buttons.map(b=>b.label),['警左','警右'])
  go(0,'pick',-2);assert.equal(r.queue[0],1);assert.equal(r.queue.at(-1),0)
  finish();r.until=Date.now()-1;tick(r);assert.equal(r.phase,'投票')
@@ -596,3 +613,55 @@ console.log('All batch-5 checks OK')
  console.log('Batch-6 frontend/audio assets OK')
 }
 console.log('All batch-6 checks OK')
+
+// 本批：双死依次结算（第一位遗言/技能 → 第二位遗言/技能）
+{
+ init();r.roles=board(r).roles.slice()
+ vote(()=>5);vote(i=>i===0?9:2);vote(()=>10);vote(i=>i===0?-1:-2)
+ assert.equal(r.phase,'首夜遗言');assert.equal(r.victim,2);assert.equal(r.victimStage,'words')
+ assert.deepEqual(r.queue,[2]);assert(get(2).mic&&!get(10).mic)
+ assert.deepEqual(get(0).dawnOut,[2,10],'双死播报按座位顺序 2号、10号')
+ go(2,'advance')
+ assert.equal(r.phase,'技能等待');assert.equal(r.victim,2);assert.equal(r.victimStage,'skill');assert.equal(r.shot,2)
+ go(2,'pick',9)
+ assert(r.dead.includes(9),'第一位猎人可在自己的技能等待中带走玩家')
+ assert.equal(r.phase,'首夜遗言');assert.equal(r.victim,9,'被带走者先于第二位出局者发言')
+ assert.deepEqual(r.queue,[9])
+ go(9,'advance')
+ assert.equal(r.phase,'首夜遗言');assert.equal(r.victim,10);assert.deepEqual(r.queue,[10])
+ go(10,'advance')
+ assert.equal(r.phase,'技能等待');assert.equal(r.victim,10);assert.equal(r.shot,-1)
+ assert(r.log.filter(x=>x.includes('等待玩家发动技能')).length===2,'双死两位各结算一次技能等待')
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'警长选序')
+ console.log('Day1 double death sequential with hunter shot OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.day=2;r.phase='夜晚';r.rev++;r.answers={5:2,6:2,7:2,8:2,0:9}
+ r.queue=[];r.knifeSeq={};r.save=false;r.poison=true;r.knife=-1;r.toxic=-1;r.badge=-1;r.until=Date.now()-1
+ tick(r);assert.equal(r.phase,'用药');assert.equal(r.knife,2)
+ go(1,'pick',10);r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'技能等待');assert.equal(r.victim,2);assert.equal(r.victimStage,'skill');assert.equal(r.shot,2)
+ assert.equal(r.dawnSeq,1);assert.deepEqual(get(0).dawnOut,[2,10])
+ const seq1=r.victimSeq
+ go(2,'pick',9)
+ assert(r.dead.includes(9));assert.equal(r.phase,'技能等待');assert.equal(r.victim,10);assert.equal(r.shot,-1)
+ assert(r.victimSeq>seq1,'下一位技能等待应产生新阶段序号')
+ assert(r.log.filter(x=>x.includes('等待玩家发动技能')).length===2,'次夜双死无遗言，只播报一次后依次两次技能等待')
+ const seq2=r.victimSeq
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'讨论');assert.equal(r.victim,-1);assert(r.victimSeq===seq2)
+ console.log('Later night double death no last words, two sequential skill waits OK')
+}
+{
+ const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
+ assert(html.includes("[77,'昨夜双死'],[null,500],[78,'死亡顺序不分先后']"),'双死播报应使用 昨夜双死 + 停顿 + 死亡顺序不分先后')
+ assert(html.includes("[53+out[0],(out[0]+1)+'号'],[65+out[1],(out[1]+1)+'号玩家倒牌']"),'双死应连读 X号Y号玩家倒牌')
+ assert(html.includes("s.victimSeq&&s.victimSeq!==stageSeen"),'应逐阶段播报遗言/技能等待')
+ assert(html.includes("s.victimStage==='words'")&&html.includes("s.victimStage==='skill'"),'应区分遗言与技能等待阶段')
+ for(const n of [77,78])assert(require('fs').statSync(__dirname+'/judge/'+n+'.mp3').size>1000,'缺少双死语音 '+n)
+ const sv=require('fs').readFileSync(__dirname+'/server.js','utf8')
+ assert(sv.includes('7[0-9]'),'音频路由应覆盖 77/78')
+ console.log('Batch-7 frontend/audio assets OK')
+}
+console.log('All batch-7 checks OK')

@@ -177,7 +177,7 @@ setInterval(()=>{for(const [code,room] of rooms){
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Frame-Options','DENY')
- if(req.method==='GET'&&/^\/judge\/(?:[0-9]|[1-5][0-9]|6[0-9]|7[0-6])\.mp3(?:\?jm2)?$/.test(req.url)){
+ if(req.method==='GET'&&/^\/judge\/(?:[0-9]|[1-5][0-9]|6[0-9]|7[0-9])\.mp3(?:\?jm2)?$/.test(req.url)){
  const rel=req.url.split('?')[0]
  let path=__dirname+rel
  if(!fs.existsSync(path))path=__dirname+'/'+rel.split('/').pop()
