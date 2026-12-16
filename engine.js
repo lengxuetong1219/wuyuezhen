@@ -6,7 +6,7 @@ const seat=i=>(i+1)+'号'
 
 const speeches={'竞选发言':'退水','讨论':'投票','警长 PK 发言':'警长复投','放逐 PK 发言':'放逐复投'}
 const votes=['上警','警长投票','警长复投','投票','放逐复投']
-const VOTE_MS=15000,SKILL_MS=10000,NIGHT_INTRO_MS=3000
+const VOTE_MS=15000,SKILL_MS=10000,NIGHT_INTRO_MS=3000,SIGNUP_MS=10000
 const chief=p=>['竞选发言','警长 PK 发言'].includes(p)
 function record(r,action,from,to,extra={}){
  ;(r.history??=[]).push({day:r.day,night:['混血儿行动','夜晚','用药'].includes(r.phase),action,from,to,...extra})
@@ -29,7 +29,7 @@ function guide(r,target){
 }
 function duration(r){return r.phase!=='首夜遗言'&&r.queue[0]===r.badge?150000:120000}
 function phase(r,p,selected){
- r.phase=p;r.rev++;r.answers={};r.knifeSeq={};r.queue=[];r.until=votes.includes(p)?Date.now()+VOTE_MS:0
+ r.phase=p;r.rev++;r.answers={};r.knifeSeq={};r.queue=[];r.until=votes.includes(p)?Date.now()+(p==='上警'?SIGNUP_MS:VOTE_MS):0
  if(speeches[p]){
  const election=p==='警长 PK 发言'
  const prior=election?r.electionOrder:r.discussionOrder
@@ -181,7 +181,7 @@ function view(r,id,observer=-1){
  const end=r.phase==='结束',live=alive(r),a=live.includes(i)
  const wolfHistory=r.roles[i]==='狼人'?(r.history||[]).filter(x=>x.picks).map(({day,to,picks,at})=>({day,to,picks,at})):undefined
  return {wolfHistory,ballots:r.ballots||[],review:end?r.history:undefined,phase:r.phase,day:r.day,rev:r.rev,me:i<0?observer:i,watch:i<0,order:r.queue||[],direction:r.direction||"",alive:a,role:r.roles[i]||'未发牌',note:r.notes[i]||'',log:r.log,task:task(r,i),name:b.name,size:b.roles.length,
- canWithdraw:((r.candidates||[]).includes(i)&&['竞选发言','退水','退水与自爆'].includes(r.phase))||(r.phase==='上警'&&r.answers[i]===-1),guide:r.guide??null,
+ canWithdraw:(r.candidates||[]).includes(i)&&['竞选发言','退水','退水与自爆'].includes(r.phase),guide:r.guide??null,
  dawnSeq:r.dawnSeq||0,dawnOut:(r.dawnOut||[]).slice().sort((a,b)=>a-b),
  intro:r.nightAt&&timed(r)&&Date.now()<r.nightAt?r.nightAt:0,
  channel:channel(r,i<0?observer:i),mic:i>=0&&canTalk(r,i),speaker:r.queue?.[0]??-1,until:r.until||0,
@@ -319,8 +319,8 @@ function act(r,id,e){
  if(e.op==='advance'){check(r.queue?.[0]===i);return advance(r)}
  if(e.op==='blast'){check(view(r,id).blast);return blast(r,i)}
  if(e.op==='withdraw'){
- check((['竞选发言','退水','退水与自爆'].includes(r.phase)&&r.candidates.includes(i))||(r.phase==='上警'&&r.answers[i]===-1),'当前无法退水')
- if(r.phase==='上警'){r.answers[i]=-2;record(r,'退水',i);r.log.push(seat(i)+'退水');r.rev++;return}
+ check(r.phase!=='上警','上警进行中，结束后才可退水')
+ check(['竞选发言','退水','退水与自爆'].includes(r.phase)&&r.candidates.includes(i),'当前无法退水')
  return withdraw(r,i)
  }
  check(!(timed(r)&&r.nightAt&&Date.now()<r.nightAt),'请等待天黑请闭眼语音结束')

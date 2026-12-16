@@ -1,6 +1,11 @@
 const assert=require('node:assert/strict'),{fresh,view,act,board,tick}=require('./rules'),{api,server}=require('./server')
 let r
-const go=(i,op,target)=>act(r,'u'+i,{op,target,rev:r.rev})
+function passIntro(){
+ if(r.nightAt&&r.nightAt>Date.now()&&['混血儿行动','夜晚','用药'].includes(r.phase)){
+  const d=r.nightAt-Date.now();r.until-=d;r.nightAt=Date.now()
+ }
+}
+const go=(i,op,target)=>{passIntro();return act(r,'u'+i,{op,target,rev:r.rev})}
 const get=i=>view(r,'u'+i)
 function init(){
  r=fresh('u0')
@@ -17,6 +22,7 @@ function passSkills(){
 }
 const afterBlast=()=>{passSkills();if(r.phase==='首夜遗言')go(r.queue[0],'advance')}
 function vote(f){
+ passIntro()
  if(r.phase==='退水')return waitWithdrawal()
  const rev=r.rev
  for(let i=0;i<12&&rev===r.rev;i++)if(get(i).task)go(i,'pick',f(i,get(i).task))
@@ -239,28 +245,30 @@ console.log('Host management OK')
 }
 {
 init();r.roles=board(r).roles.slice()
-const real=Date.now,start=r.until-15000
+const real=Date.now,start=r.until-18000
 let ms=start
 Date.now=()=>ms
-assert.equal(get(5).channel,'');assert(!get(0).task)
-go(4,'pick',5)
-ms=start+14999;tick(r);assert.equal(r.phase,'混血儿行动')
-ms++;tick(r);assert.equal(r.phase,'夜晚');assert.equal(r.until-ms,30000,'狼人/预言家 15-45 秒')
+assert.equal(get(5).channel,'');assert(!get(0).task);assert(!get(4).task)
+assert.throws(()=>act(r,'u4',{op:'pick',target:5,rev:r.rev}),/天黑请闭眼/)
+ms=start+2999;tick(r);assert.equal(r.phase,'混血儿行动')
+ms++;go(4,'pick',5)
+ms=start+17999;tick(r);assert.equal(r.phase,'混血儿行动')
+ms++;tick(r);assert.equal(r.phase,'夜晚');assert.equal(r.until-ms,30000,'狼人/预言家 3-48 秒')
 go(5,'pick',9);go(6,'pick',9);go(7,'pick',8);go(8,'pick',9);go(0,'pick',9)
 assert.deepEqual(get(6).seats[9].knives,[6,7,9])
 assert.deepEqual(get(5).seats[8].knives,[8])
 for(const v of [get(1),get(4),get(0),view(r,'observer',12)])assert(!JSON.stringify(v).includes('knives'))
-ms=start+44999;tick(r);assert.equal(r.phase,'夜晚')
+ms=start+47999;tick(r);assert.equal(r.phase,'夜晚')
  const lockRev=r.rev
  go(5,'pick',5);go(5,'pick',8);go(6,'pick',8)
  assert.deepEqual(get(8).seats[8].knives,[6,7,8])
  assert.deepEqual(get(8).seats[9].knives,[9])
  assert.equal(r.rev,lockRev);assert(!get(0).task)
-ms++;tick(r);assert.equal(r.phase,'用药');assert.equal(r.until-ms,15000,'女巫 45-60 秒')
+ms++;tick(r);assert.equal(r.phase,'用药');assert.equal(r.until-ms,15000,'女巫 48-63 秒')
 assert(!get(5).seats[9].knives);assert.equal(r.knife,8);assert.throws(()=>act(r,'u5',{op:'pick',rev:lockRev,target:2}))
 go(1,'pick',-1);assert.equal(r.phase,'用药')
-ms=start+60000;tick(r);assert.equal(r.phase,'上警')
-init();r.roles=board(r).roles.slice();ms+=60000;tick(r);assert.equal(r.phase,'上警');assert(r.model>=0&&r.model!==4);assert.equal(r.knife,-1)
+ms=start+63000;tick(r);assert.equal(r.phase,'上警')
+init();r.roles=board(r).roles.slice();ms+=63000;tick(r);assert.equal(r.phase,'上警');assert(r.model>=0&&r.model!==4);assert.equal(r.knife,-1)
 Date.now=real
 console.log('Timed phases and wolf-only targets OK')
 }
@@ -313,7 +321,7 @@ for(const double of [true,false]){
  go(7,'pick',-1)
  assert.deepEqual(r.queue.map(i=>i+1),[7,6,5,4,3,2,1,12,11,10,9,8])
  finish();go(7,'pick',-1);vote(()=>-1)
- assert.equal(r.day,2);assert(r.until>Date.now()+44900)
+ assert.equal(r.day,2);assert(r.until>Date.now()+47900&&r.until<=Date.now()+48000)
  const rev=r.rev
  for(const i of [5,6,7,8])go(i,'pick',1)
  for(const i of [5,6,7])for(const seq of [1,3,2])act(r,'u'+i,{op:'pick',rev,seq,target:seq})
@@ -341,24 +349,24 @@ for(const double of [true,false]){
  }finally{Date.now=real}
 }
 
-// 所有投票/上警阶段限时 15 秒，超时按弃票结算
+// 上警限时 10 秒、其余投票阶段限时 15 秒，超时按弃票结算
 {
  const real=Date.now;let ms=real()
  try{
   Date.now=()=>ms
   init();r.roles=board(r).roles.slice()
-  const base=r.until-15000
-  ms=base
+  const base=r.until-18000
+  ms=base+3000                         // 前 3 秒闭眼留空
   go(4,'pick',5)                       // 混血儿选榜样
-  ms=base+15000;tick(r)                // → 夜晚
+  ms=base+18000;tick(r)                // → 夜晚
   go(5,'pick',9);go(6,'pick',9);go(7,'pick',8);go(8,'pick',9);go(0,'pick',9)
-  ms=base+45000;tick(r)                // → 用药
-  ms=base+60000;tick(r)                // 用药超时 → 出局技能等待
+  ms=base+48000;tick(r)                // → 用药
+  ms=base+63000;tick(r)                // 用药超时 → 出局技能等待
   passSkills()                          // 跳过技能等待 → 上警
   assert.equal(r.phase,'上警')
-  assert.equal(r.until-ms,15000,'上警应为 15 秒')
+  assert.equal(r.until-ms,10000,'上警应为 10 秒')
   go(0,'pick',-1);go(1,'pick',-1)      // 两人上警，其余不表态
-  ms=base+75000;tick(r)                // 上警超时
+  ms=base+73000;tick(r)                // 上警超时
   assert.equal(r.phase,'竞选发言','上警超时应自动结算')
   assert(r.off.includes(2)&&!r.off.includes(0)&&!r.off.includes(1),'超时未表态者视为不上警')
   finish()                             // 竞选发言结束 → 退水
@@ -406,36 +414,41 @@ for(const double of [true,false]){
  console.log('Eliminated player can listen to wolf channel OK')
 }
 {
- init();r.roles=board(r).roles.slice()
- // 夜晚时长：混血儿15 + 狼人预言家30 + 女巫15 = 60
- assert(r.until-Date.now()===15000)
- const real=Date.now;let ms=r.until-15000
+ const real=Date.now;let ms=real()
  try{
   Date.now=()=>ms
+  init();r.roles=board(r).roles.slice()
+  // 夜晚时长：前3秒闭眼留空 + 混血儿15 + 狼人预言家30 + 女巫15 = 63
+  assert.equal(r.until-ms,18000,'首夜含前 3 秒闭眼应共 63 秒')
+  assert.equal(get(0).intro,ms+3000,'前 3 秒应标记闭眼留空')
+  assert(!get(4).task&&!get(5).task,'闭眼 3 秒内不可行动')
+  ms+=3000
   go(4,'pick',5)
   ms+=15000;tick(r);assert.equal(r.phase,'夜晚');assert.equal(r.until-ms,30000)
   go(5,'pick',9);go(6,'pick',9);go(7,'pick',8);go(8,'pick',9);go(0,'pick',9)
   ms+=30000;tick(r);assert.equal(r.phase,'用药');assert.equal(r.until-ms,15000)
-  ms+=15000;tick(r);assert.equal(r.phase,'上警','首夜刀口在选举后结算')
+  ms+=15000;tick(r);assert.equal(r.phase,'上警','首夜刀口在选举后结算');assert.equal(r.until-ms,10000,'上警应为 10 秒')
  }finally{Date.now=real}
- console.log('Night 15+30+15 timeline OK')
+ console.log('Night 3+15+30+15=63 timeline OK')
 }
 {
  init();r.roles=board(r).roles.slice()
- // 上警发言期间随时退水：先走到上警阶段
+ // 上警等待期间禁止退水；结束后进入竞选发言可退水
  vote(()=>5);vote(i=>i===0?5:9);vote(()=>-2)   // 混血儿/夜晚/用药
  passSkills()
  assert.equal(r.phase,'上警')
  go(0,'pick',-1);go(1,'pick',-1);go(2,'pick',-2)
  for(let i=3;i<12;i++)go(i,'pick',-2)
+ assert.equal(get(0).canWithdraw,false,'上警等待期间不可退水')
+ assert.throws(()=>go(0,'withdraw'),/上警进行中/)
  r.until=Date.now()-1;tick(r)                  // 结算上警 → 竞选发言
  assert.equal(r.phase,'竞选发言')
- assert.equal(get(0).canWithdraw,true)
+ assert.equal(get(0).canWithdraw,true,'上警结束后可退水')
  go(0,'withdraw')
  assert.equal(get(1).seats[0].hand,'down','退水即时可见')
  assert(!get(1).seats[0].tag.includes('上警'))
  assert.equal(r.candidates.length,1)
- console.log('Withdraw anytime during election speeches OK')
+ console.log('No withdraw during election signup, allowed after speeches OK')
 }
 console.log('All new-rule checks OK')
 
@@ -497,15 +510,13 @@ console.log('All batch-3 checks OK')
 }
 console.log('All batch-4 checks OK')
 
-// 本批：上警可退水、出局夜间全时段听狼队、黎明播报数据
+// 本批：上警等待期间禁止退水、出局夜间全时段听狼队、黎明播报数据
 {
- init();r.phase='上警';r.rev++;r.answers={};r.until=Date.now()+15000;r.badge=-1
+ init();r.phase='上警';r.rev++;r.answers={};r.until=Date.now()+10000;r.badge=-1
  go(3,'pick',-1)
- assert.equal(get(3).canWithdraw,true,'上警选择上警后应可退水')
- go(3,'withdraw')
- assert.equal(r.answers[3],-2,'上警退水应改回不上警');assert.equal(get(3).canWithdraw,false)
- assert(r.log.some(x=>x.includes('4号退水')))
- console.log('Withdraw during 上警 OK')
+ assert.equal(get(3).canWithdraw,false,'上警等待期间应禁止退水')
+ assert.throws(()=>go(3,'withdraw'),/上警进行中/)
+ console.log('Withdraw forbidden during 上警 OK')
 }
 {
  init();r.roles=board(r).roles.slice();r.dead=[1];r.phase='讨论'
