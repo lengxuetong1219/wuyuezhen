@@ -6,7 +6,7 @@ const seat=i=>(i+1)+'号'
 
 const speeches={'竞选发言':'退水','讨论':'投票','警长 PK 发言':'警长复投','放逐 PK 发言':'放逐复投'}
 const votes=['上警','警长投票','警长复投','投票','放逐复投']
-const VOTE_MS=15000,SKILL_MS=10000
+const VOTE_MS=15000,SKILL_MS=10000,NIGHT_INTRO_MS=3000
 const chief=p=>['竞选发言','警长 PK 发言'].includes(p)
 function record(r,action,from,to,extra={}){
  ;(r.history??=[]).push({day:r.day,night:['混血儿行动','夜晚','用药'].includes(r.phase),action,from,to,...extra})
@@ -141,6 +141,7 @@ function task(r,i){
  const live=alive(r),other=live.filter(j=>j!==i),role=r.roles[i],p=r.phase
  const ask=(prompt,targets=[],buttons=[])=>({prompt,targets,buttons:buttons.map((label,k)=>({label,value:-1-k}))})
  if(Object.hasOwn(r.answers,i)&&!(p==='夜晚'&&role==='狼人'))return null
+ if(['混血儿行动','夜晚','用药'].includes(p)&&r.nightAt&&Date.now()<r.nightAt)return null
  if(p==='警徽移交'&&i===r.badge)return ask('移交警徽给存活玩家',live,['撕掉警徽'])
  if(p==='技能等待'&&i===r.shot)return ask('选择带走一名玩家 · 10 秒内',live,['不开枪'])
  if(p==='技能等待'&&i===r.poisonedShot)return {prompt:'你已中毒，技能无法发动',targets:[],buttons:[]}
@@ -182,6 +183,7 @@ function view(r,id,observer=-1){
  return {wolfHistory,ballots:r.ballots||[],review:end?r.history:undefined,phase:r.phase,day:r.day,rev:r.rev,me:i<0?observer:i,watch:i<0,order:r.queue||[],direction:r.direction||"",alive:a,role:r.roles[i]||'未发牌',note:r.notes[i]||'',log:r.log,task:task(r,i),name:b.name,size:b.roles.length,
  canWithdraw:((r.candidates||[]).includes(i)&&['竞选发言','退水','退水与自爆'].includes(r.phase))||(r.phase==='上警'&&r.answers[i]===-1),guide:r.guide??null,
  dawnSeq:r.dawnSeq||0,dawnOut:(r.dawnOut||[]).slice().sort((a,b)=>a-b),
+ intro:r.nightAt&&timed(r)&&Date.now()<r.nightAt?r.nightAt:0,
  channel:channel(r,i<0?observer:i),mic:i>=0&&canTalk(r,i),speaker:r.queue?.[0]??-1,until:r.until||0,
  blast:a&&r.roles[i]==='狼人'&&!['结束','候场','技能等待','警徽移交','首夜遗言','混血儿行动','夜晚','用药'].includes(r.phase),
  winner:end?r.winner:'',result:end&&i>=0?(b.camp(r,i)===r.winner?'胜利':'落败'):'',
@@ -213,7 +215,7 @@ function settle(r){
  if(r.badge>=0){phase(r,'警长选序');r.until=Date.now()+15000;return}
  return phase(r,'讨论')
  }
- r.day++;r.knife=r.toxic=-1;phase(r,'夜晚');r.until=Date.now()+45000
+ r.day++;r.knife=r.toxic=-1;const now=Date.now();phase(r,'夜晚');r.nightAt=now+NIGHT_INTRO_MS;r.until=r.nightAt+45000
 }
 function deaths(r,list,after,night=after==='讨论',skill=true){
  r.after=after
@@ -312,7 +314,7 @@ function act(r,id,e){
  check(id===(r.owner||r.ids[0])&&r.phase==='候场'&&n===b.roles.length&&r.ids.every(Boolean),'请房主满员后开局')
  const pool=b.roles.slice()
  r.roles=r.ids.map(()=>pool.splice(randomInt(pool.length),1)[0])
- r.notes=r.ids.map(()=>'');r.day=1;phase(r,'混血儿行动');r.until=Date.now()+15000;return
+ r.notes=r.ids.map(()=>'');r.day=1;const now=Date.now();phase(r,'混血儿行动');r.nightAt=now+NIGHT_INTRO_MS;r.until=r.nightAt+15000;return
  }
  if(e.op==='advance'){check(r.queue?.[0]===i);return advance(r)}
  if(e.op==='blast'){check(view(r,id).blast);return blast(r,i)}
@@ -321,6 +323,7 @@ function act(r,id,e){
  if(r.phase==='上警'){r.answers[i]=-2;record(r,'退水',i);r.log.push(seat(i)+'退水');r.rev++;return}
  return withdraw(r,i)
  }
+ check(!(timed(r)&&r.nightAt&&Date.now()<r.nightAt),'请等待天黑请闭眼语音结束')
  const t=e.target,a=task(r,i)
  check(e.op==='pick'&&a&&(a.targets.includes(t)||a.buttons.some(x=>x.value===t)),'该选择不可用')
  if(r.phase==='警长归票'&&i===r.badge){

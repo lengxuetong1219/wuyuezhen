@@ -4,6 +4,7 @@ const rooms=new Map(),token=()=>randomBytes(20).toString('hex')
 const ice=JSON.parse(process.env.ICE_SERVERS||'[{"urls":"stun:stun.l.google.com:19302"}]')
 function bots(r,robot){
  for(let n=0;n<80&&r.phase!=='结束';n++){
+ if(r.nightAt&&Date.now()<r.nightAt&&['混血儿行动','夜晚','用药'].includes(r.phase))return
  const who=r.queue?.[0]
  if(who!==undefined){
  if(!robot.has(r.ids[who])||Date.now()<r.until-(r.phase!=='首夜遗言'&&who===r.badge?148000:118000))return
