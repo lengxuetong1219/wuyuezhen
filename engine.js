@@ -1,0 +1,350 @@
+const {randomInt}=require('crypto')
+const {board,check}=require('./rules')
+const all=r=>r.ids.map((_,i)=>i)
+const alive=r=>all(r).filter(i=>!r.dead.includes(i))
+const seat=i=>(i+1)+'号'
+
+const speeches={'竞选发言':'退水','讨论':'投票','警长 PK 发言':'警长复投','放逐 PK 发言':'放逐复投'}
+const votes=['上警','警长投票','警长复投','投票','放逐复投']
+const VOTE_MS=15000,FAST_VOTE_MS=10000,SKILL_MS=10000
+const chief=p=>['竞选发言','警长 PK 发言'].includes(p)
+function record(r,action,from,to,extra={}){
+ ;(r.history??=[]).push({day:r.day,night:['混血儿行动','夜晚','用药'].includes(r.phase),action,from,to,...extra})
+}
+const circle=Array.from({length:12},(_,i)=>i)
+function chooseOrder(r,left){
+ const single=r.dawnOut.length===1
+ const base=single?r.dawnOut[0]:r.badge
+ const ring=left?circle.slice().reverse():circle,k=ring.indexOf(base)+1
+ const order=ring.slice(k).concat(ring.slice(0,k)).filter(i=>!r.dead.includes(i))
+ const direction=(single?'死':'警')+(left?'左':'右')
+ record(r,direction+'先发 · '+order.map(seat).join(' → '),r.badge)
+ phase(r,'讨论',{order,direction})
+}
+function guide(r,target){
+ r.guide=target;r.dualGuide=r.dualFirst=undefined
+ record(r,Array.isArray(target)?'归票平票':target<0?'不归票':'归票',r.badge,Array.isArray(target)?target[0]:target)
+ r.log.push(seat(r.badge)+'警长'+(Array.isArray(target)?'归票 '+target.map(seat).join('、')+' 平票':target<0?'未归票':'归票 '+seat(target)))
+ phase(r,'投票')
+}
+function duration(r){return r.phase!=='首夜遗言'&&r.queue[0]===r.badge?150000:120000}
+function phase(r,p,selected){
+ r.phase=p;r.rev++;r.answers={};r.knifeSeq={};r.queue=[];r.until=votes.includes(p)?Date.now()+(r.fastVote?FAST_VOTE_MS:VOTE_MS):0
+ if(speeches[p]){
+ const election=p==='警长 PK 发言'
+ const prior=election?r.electionOrder:r.discussionOrder
+ if(p.includes('PK')&&prior){
+ const reverse=prior.filter(i=>r.pk.includes(i)).reverse()
+ selected={order:reverse.concat(r.pk.filter(i=>!reverse.includes(i))),direction:'上一轮倒序'}
+ }
+ if(selected){r.queue=selected.order;r.direction=selected.direction}else{
+ const allowed=p==='讨论'?alive(r):p==='竞选发言'?r.candidates:r.pk
+ const ring=circle.filter(i=>allowed.includes(i))
+ r.direction=randomInt(2)?'顺时针':'逆时针'
+ if(r.direction==='逆时针')ring.reverse()
+ const start=randomInt(ring.length)
+ r.queue=ring.slice(start).concat(ring.slice(0,start))
+ }
+ if(p==='竞选发言')r.electionOrder=r.queue.slice()
+ if(p==='讨论')r.discussionOrder=r.queue.slice()
+ r.log.push(p+' · '+r.direction+' · '+r.queue.map(seat).join(' → '))
+ r.until=Date.now()+duration(r)
+ }
+}
+function advance(r){
+ if(r.phase==='首夜遗言'){
+ record(r,'遗言',r.queue.shift())
+ if(!r.queue.length)return settle(r)
+ r.rev++;r.until=Date.now()+120000;return
+ }
+ r.queue.shift()
+ if(r.queue.length){r.rev++;r.until=Date.now()+duration(r);return}
+ if(r.phase==='讨论'&&r.badge>=0){phase(r,'警长归票');r.until=Date.now()+15000;return}
+ phase(r,speeches[r.phase])
+ if(r.phase==='退水')r.until=Date.now()+5000
+ if(r.phase.endsWith('复投')&&!voters(r).length)ballot(r,[])
+}
+function withdraw(r,i){
+ ;(r.withdrawn??=[]).push(i)
+ r.candidates=r.candidates.filter(j=>j!==i)
+ record(r,'退水',i)
+ r.log.push(seat(i)+'退水')
+ r.rev++
+ if(r.phase==='竞选发言'){
+ r.queue=r.queue.filter(j=>j!==i)
+ if(!r.queue.length)return election(r)
+ r.until=Date.now()+duration(r)
+ }
+}
+function channel(r,i){
+ if(r.phase==='首夜遗言')return '发言席'
+ if(i>=12)return speeches[r.phase]?'发言席':['候场','结束'].includes(r.phase)?'大厅':''
+ if(r.phase==='结束'||r.phase==='候场')return '大厅'
+ if(r.dead.includes(i))return r.phase==='夜晚'?'狼队':'观战席'
+ if(speeches[r.phase])return '发言席'
+ if(r.phase==='夜晚'&&r.roles[i]==='狼人')return '狼队'
+ return ''
+}
+function canTalk(r,i){
+ if(i>=12)return false
+ const c=channel(r,i)
+ if(r.phase==='首夜遗言')return r.queue[0]===i
+ if(r.dead.includes(i))return false
+ return !!c&&(c!=='发言席'||r.queue[0]===i)
+}
+function timed(r){return ['混血儿行动','夜晚','用药'].includes(r.phase)}
+function tick(r){
+ while(timed(r)&&Date.now()>=r.until){
+ const end=r.until
+ if(r.phase==='混血儿行动'){
+ if(r.model<0){
+ const i=r.roles.indexOf('混血儿'),others=alive(r).filter(j=>j!==i)
+ board(r).onPick(r,i,others[randomInt(others.length)])
+ }
+ phase(r,'夜晚');r.until=end+30000
+ }else if(r.phase==='夜晚'){resolve(r);if(r.phase==='用药')r.until=end+15000}
+ else resolve(r)
+ }
+ if(!r.until||Date.now()<r.until)return
+ if(r.phase==='警长选序')return chooseOrder(r,randomInt(2)===0)
+ if(r.phase==='警长归票')return guide(r,-1)
+ if(r.phase==='退水')return election(r)
+ if(r.phase==='技能等待')return resolve(r)
+ if(votes.includes(r.phase)){
+  if(r.phase==='上警')for(const i of alive(r))if(!Object.hasOwn(r.answers,i))r.answers[i]=-2
+  return resolve(r)
+ }
+ if(r.phase!=='退水与自爆')return advance(r)
+ if(r.candidates.length<=1||!r.off.length)return elect(r,r.candidates.length===1?r.candidates[0]:-1)
+ if(r.resumePK)r.pk=r.candidates.slice()
+ phase(r,r.resumePK?'警长复投':'警长投票')
+}
+function blast(r,i){
+ const race=chief(r.phase)||['退水','退水与自爆'].includes(r.phase)
+ r.log.push(seat(i)+'狼人自爆')
+ ;(r.causes??={})[i]='自爆';record(r,'自爆',i);r.dead.push(i)
+ r.withdrawn=(r.withdrawn||[]).filter(j=>j!==i);r.candidates=r.candidates.filter(j=>j!==i)
+ if(race){
+ r.blasts=(r.blasts||0)+1
+ r.again=r.blasts===1
+ if(r.again){
+ r.resumePK=r.phase==='警长 PK 发言'
+ r.candidates=(r.resumePK?r.pk:r.candidates).filter(j=>j!==i)
+ }else {r.candidates=[];r.withdrawn=[]}
+ r.log.push(r.again?'竞选中断，次日保留原名单':'双爆吞警徽，本局无警长')
+ return deaths(r,[r.knife,r.toxic],'夜晚',true,false)
+ }
+ r.after='夜晚';settle(r)
+}
+function task(r,i){
+ const live=alive(r),other=live.filter(j=>j!==i),role=r.roles[i],p=r.phase
+ const ask=(prompt,targets=[],buttons=[])=>({prompt,targets,buttons:buttons.map((label,k)=>({label,value:-1-k}))})
+ if(Object.hasOwn(r.answers,i)&&!(p==='夜晚'&&role==='狼人'))return null
+ if(p==='警徽移交'&&i===r.badge)return ask('移交警徽给存活玩家',live,['撕掉警徽'])
+ if(p==='技能等待'&&i===r.shot)return ask('选择带走一名玩家 · 10 秒内',live,['不开枪'])
+ if(p==='技能等待'&&i===r.poisonedShot)return {prompt:'你已中毒，技能无法发动',targets:[],buttons:[]}
+ if(!live.includes(i))return null
+ if(p==='警长选序'&&i===r.badge)return ask('选择起点与发言方向',[],r.dawnOut.length===1?['死左','死右']:['警左','警右'])
+ if(p==='警长归票'&&i===r.badge){
+ if(r.dualGuide)return ask('选择第二位归票对象 · 已选 '+(r.dualFirst>=0?seat(r.dualFirst):'?'),other.filter(j=>j!==r.dualFirst),['取消'])
+ return ask('选择归票对象 · 仅建议',other,['不归票','归两人平票'])
+ }
+ if(p==='混血儿行动'&&role==='混血儿')return ask('选择榜样 · 超时随机指定',other)
+ if(p==='夜晚'){
+ const rule=board(r).night.find(a=>a.role===role&&!a.first)
+ if(role==='狼人'&&rule)return ask((r.answers[i]>=0?'已选 '+seat(r.answers[i]):'点头像选刀口')+' · 倒计时结束前可改刀',live)
+ if(rule)return ask(rule.prompt,other)
+ }
+ if(p==='用药'&&role==='女巫'){
+ const save=r.save&&r.knife!==i&&r.knife>=0
+ return ask((r.save?(r.knife<0?'无人被刀':'刀口 '+seat(r.knife)):'解药已用')+(r.poison?' · 点座位使用毒药':' · 毒药已用'),r.poison?other:[],save?['不用药','使用解药']:['不用药'])
+ }
+ if(['退水','退水与自爆'].includes(p)&&r.candidates.includes(i))return ask('不操作将自动保留竞选资格',[],['退水'])
+ if(p==='上警')return ask('是否参与警长竞选？',[],['上警','不上警'])
+ if(p==='警长复投'&&r.off.includes(i))return ask('警长 PK 复投',r.pk,['弃票'])
+ if(p==='放逐复投'&&!r.pk.includes(i))return ask('放逐 PK 复投',r.pk,['弃票'])
+ if(p==='警长投票'&&r.off.includes(i))return ask('选出警长',r.candidates,['弃票'])
+ if(p==='投票')return ask((Array.isArray(r.guide)?'警长归票 '+r.guide.map(seat).join('、')+' · ':r.guide>=0?'警长归票 '+seat(r.guide)+' · ':'')+'投票放逐',live,['弃票'])
+ return null
+}
+function hand(r,j,i){
+ if(r.phase==='结束'||r.dead.includes(j))return ''
+ if(r.phase==='上警')return j===i&&r.answers[j]===-1?'up':''
+ if(r.withdrawn?.includes(j))return 'down'
+ return r.candidates.includes(j)?'up':''
+}
+function view(r,id,observer=-1){
+ const i=r.ids.indexOf(id),b=board(r)
+ check(i>=0||observer>=12,'你不在房间内')
+ const end=r.phase==='结束',live=alive(r),a=live.includes(i)
+ const wolfHistory=r.roles[i]==='狼人'?(r.history||[]).filter(x=>x.picks).map(({day,to,picks,at})=>({day,to,picks,at})):undefined
+ return {wolfHistory,ballots:r.ballots||[],review:end?r.history:undefined,phase:r.phase,day:r.day,rev:r.rev,me:i<0?observer:i,watch:i<0,order:r.queue||[],direction:r.direction||"",alive:a,role:r.roles[i]||'未发牌',note:r.notes[i]||'',log:r.log,task:task(r,i),name:b.name,size:b.roles.length,
+ canWithdraw:(r.candidates||[]).includes(i)&&['竞选发言','退水','退水与自爆'].includes(r.phase),
+ channel:channel(r,i<0?observer:i),mic:i>=0&&canTalk(r,i),speaker:r.queue?.[0]??-1,until:r.until||0,
+ blast:a&&r.roles[i]==='狼人'&&(!!speeches[r.phase]||['退水','退水与自爆'].includes(r.phase)),
+ winner:end?r.winner:'',result:end&&i>=0?(b.camp(r,i)===r.winner?'胜利':'落败'):'',
+ seats:all(r).map(j=>({n:j+1,identity:end?r.roles[j]:undefined,camp:end?b.camp(r,j):undefined,cause:r.causes?.[j],pack:i>=0&&j!==i&&r.roles[i]==='狼人'&&r.roles[j]==='狼人',knives:a&&r.phase==="夜晚"&&r.roles[i]==="狼人"?live.filter(k=>r.roles[k]==="狼人"&&r.answers[k]===j).map(k=>k+1):undefined,hand:hand(r,j,i),dead:!live.includes(j),tag:[
+ j===i?(r.phase==='上警'&&r.answers[i]===-2?'我·不上警':'我'):'',j===r.badge?'警长':'',hand(r,j,i)==='down'?'退水':hand(r,j,i)==='up'?'上警':'',
+ end?r.roles[j]:j===r.fool?'白痴':r.roles[i]==='狼人'&&r.roles[j]==='狼人'?'狼':''
+ ].filter(Boolean).join(' ')}))}
+}
+function voters(r){return all(r).filter(i=>task(r,i))}
+function tally(r,entries,wolf=false){
+ const heavy=()=>['投票','放逐复投'].includes(r.phase)
+ const weight=heavy()&&Array.isArray(r.guide)?1:1.5
+ const counts=r.ids.map(()=>0)
+ for(const [i,v] of entries)if(v>=0)counts[v]+=heavy()&&+i===r.badge?weight:1
+ const max=Math.max(...counts),ties=all(r).filter(i=>max&&counts[i]===max)
+ if(!wolf)r.pk=ties
+ return ties.length===1?ties[0]:wolf&&ties.length?ties[randomInt(ties.length)]:-1
+}
+function settle(r){
+ if(r.words?.length){
+ const q=r.words;r.words=null;phase(r,'首夜遗言');r.queue=q;r.direction='依次遗言';r.until=Date.now()+120000
+ r.log.push('首夜遗言 · '+q.map(seat).join(' → '));return
+ }
+ const live=alive(r),win=board(r).win(r,live)
+ if(win){r.winner=win;r.log.push(win+'阵营获胜 · 混血儿榜样为'+seat(r.model));return phase(r,'结束')}
+ if(r.badge>=0&&!live.includes(r.badge))return phase(r,'警徽移交')
+ if(r.after==='讨论'){
+ r.guide=-1
+ if(r.badge>=0){phase(r,'警长选序');r.until=Date.now()+15000;return}
+ return phase(r,'讨论')
+ }
+ r.day++;r.knife=r.toxic=-1;phase(r,'夜晚');r.until=Date.now()+45000
+}
+function deaths(r,list,after,night=after==='讨论',skill=true){
+ r.after=after
+ const out=[...new Set(list.filter(i=>i>=0&&!r.dead.includes(i)))]
+ if(night)r.dawnOut=out.slice()
+ if(night&&r.day===1)r.words=out.slice().sort((a,b)=>a-b)
+ for(const i of out)(r.causes??={})[i]=!night?'放逐':i===r.toxic?'毒出局':'狼刀出局'
+ record(r,out.length?out.map(seat).join('、')+'出局':night?'平安夜':'无人放逐')
+ r.dead.push(...out)
+ r.log.push('第'+r.day+(night?'夜':'天')+' · '+(out.length?out.sort((a,b)=>a-b).map(seat).join('、')+'出局':'无人出局'))
+ r.shot=out.find(i=>r.roles[i]==='猎人'&&i!==r.toxic)??-1
+ r.poisonedShot=out.find(i=>r.roles[i]==='猎人'&&i===r.toxic)??-1
+ if(out.length&&skill){phase(r,'技能等待');r.until=Date.now()+SKILL_MS;r.log.push('等待发动技能 · 10 秒')}
+ else settle(r)
+}
+function dawn(r){deaths(r,[r.knife,r.toxic],'讨论')}
+function morning(r){
+ if(r.day===1)return phase(r,'上警')
+ if(!r.again)return dawn(r)
+ r.again=false
+ r.candidates=r.candidates.filter(i=>!r.dead.includes(i))
+ r.off=r.off.filter(i=>!r.dead.includes(i))
+ r.fastVote=true
+ phase(r,'退水与自爆');r.until=Date.now()+5000
+ r.log.push('天亮 · 5 秒退水或自爆，随后 10 秒投票')
+}
+function elect(r,i){
+ record(r,i<0?'警长空缺':'当选警长',null,i);r.badge=i;r.candidates=[];r.withdrawn=[]
+ r.log.push(i<0?'本局无警长':seat(i)+'当选警长')
+ dawn(r)
+}
+function election(r){
+ if(r.candidates.length<=1)return elect(r,r.candidates[0]??-1)
+ if(r.phase==='上警')return phase(r,'竞选发言')
+ if(!r.off.length)return elect(r,-1)
+ phase(r,'警长投票')
+}
+function resolve(r){
+ const entries=Object.entries(r.answers),v=entries[0]?.[1]??-1
+ switch(r.phase){
+ case '警长选序':return chooseOrder(r,v===-1)
+ case '警长归票':return guide(r,v)
+ case '夜晚':
+ r.knife=tally(r,entries.filter(([i])=>r.roles[i]==='狼人'),true)
+ if(r.day===1)record(r,'选择榜样',r.roles.indexOf('混血儿'),r.model)
+ const seer=r.roles.indexOf('预言家'),target=r.answers[seer]
+ if(alive(r).includes(seer))record(r,target==null?'未查验':'查验 · '+(r.roles[target]==='狼人'?'狼人':'好人'),seer,target)
+ const wolves=alive(r).filter(i=>r.roles[i]==='狼人')
+ record(r,r.knife<0?'空刀':'狼刀',null,r.knife,{at:r.log.length,picks:wolves.map(i=>[i,r.answers[i]??-1])})
+ if(alive(r).some(i=>r.roles[i]==='女巫')&&(r.save||r.poison))return phase(r,'用药')
+ return morning(r)
+ case '用药':
+ record(r,v===-2?'解救':v>=0?'用毒':'不用药',r.roles.indexOf('女巫'),v===-2?r.knife:v)
+ if(v===-2){r.save=false;r.knife=-1}
+ if(v>=0){r.poison=false;r.toxic=v}
+ return morning(r)
+ case '上警':
+ r.candidates=all(r).filter(i=>r.answers[i]===-1)
+ record(r,'上警 · '+(r.candidates.map(seat).join('、')||'无人'));r.log.push('上警名单 · '+(r.candidates.map(seat).join('、')||'无人上警'))
+ r.off=all(r).filter(i=>r.answers[i]===-2)
+ return election(r)
+ case '警长投票':case '警长复投':case '放逐复投':case '投票':return ballot(r,entries)
+ case '技能等待':
+ record(r,v>=0?'猎人带走':'不开枪',r.shot,v);if(v>=0){(r.causes??={})[v]='猎人带走';r.dead.push(v);r.log.push('猎人带走'+seat(v))}
+ return settle(r)
+ case '警徽移交':
+ record(r,v<0?'撕毁警徽':'移交警徽',r.badge,v);r.badge=v;r.log.push(v<0?'警徽已撕毁':seat(v)+'接任警长');return settle(r)
+ }
+}
+function ballot(r,entries){
+ const election=r.phase.startsWith('警长'),first=!r.phase.endsWith('复投')
+ const t=tally(r,entries)
+ const weight=Array.isArray(r.guide)?1:1.5
+ const votes=entries.map(([i,v])=>[+i,v,!election&&+i===r.badge?weight:1])
+ const poll={at:r.log.length,title:r.phase==='投票'?'放逐投票':r.phase,target:t,ties:r.pk.slice(),election,first,votes}
+ ;(r.ballots??=[]).push(poll)
+ record(r,poll.title,null,t,{poll})
+ r.log.push(r.phase+' · '+entries.map(([i,v])=>seat(+i)+(!election&&+i===r.badge?'(1.5)':'')+'→'+(v<0?'弃':seat(v))).join('  '))
+ delete r.fastVote
+ if(first&&r.pk.length>1){
+ r.log.push(r.pk.map(seat).join('、')+' 平票，进行一次 PK')
+ return phase(r,election?'警长 PK 发言':'放逐 PK 发言')
+ }
+ if(!first&&t<0)r.log.push('复投无结果，'+(election?'警长空缺':'无人放逐'))
+ if(election)return elect(r,t)
+ if(r.roles[t]==='白痴'){r.fool=t;r.log.push(seat(t)+'白痴翻牌，放逐出局')}
+ deaths(r,[t],'夜晚')
+}
+function act(r,id,e){
+ const b=board(r),i=r.ids.indexOf(id),n=r.ids.length
+ if(e.op==='join'){
+ if(i>=0)return
+ check(r.phase==='候场'&&n<b.roles.length,'已开局或满员')
+ r.ids.push(id);return
+ }
+ check(i>=0&&e.rev===r.rev)
+ if(e.op==='start'){
+ check(id===(r.owner||r.ids[0])&&r.phase==='候场'&&n===b.roles.length&&r.ids.every(Boolean),'请房主满员后开局')
+ const pool=b.roles.slice()
+ r.roles=r.ids.map(()=>pool.splice(randomInt(pool.length),1)[0])
+ r.notes=r.ids.map(()=>'');r.day=1;phase(r,'混血儿行动');r.until=Date.now()+15000;return
+ }
+ if(e.op==='advance'){check(r.queue?.[0]===i);return advance(r)}
+ if(e.op==='blast'){check(view(r,id).blast);return blast(r,i)}
+ if(e.op==='withdraw'){
+ check(['竞选发言','退水','退水与自爆'].includes(r.phase)&&r.candidates.includes(i),'当前无法退水')
+ return withdraw(r,i)
+ }
+ const t=e.target,a=task(r,i)
+ check(e.op==='pick'&&a&&(a.targets.includes(t)||a.buttons.some(x=>x.value===t)),'该选择不可用')
+ if(r.phase==='警长归票'&&i===r.badge){
+ if(t===-2){r.dualGuide=true;r.dualFirst=-1;r.rev++;return}
+ if(r.dualGuide){
+ if(t===-1){r.dualGuide=false;r.dualFirst=-1;r.rev++;return}
+ if(r.dualFirst<0){r.dualFirst=t;r.rev++;return}
+ if(t===r.dualFirst)return
+ return guide(r,[r.dualFirst,t])
+ }
+ if(t===-1)return guide(r,-1)
+ }
+ if(['退水','退水与自爆'].includes(r.phase)){
+ check(Date.now()<r.until,'退水时间已结束')
+ return withdraw(r,i)
+ }
+ if(r.phase==='夜晚'&&r.roles[i]==='狼人'){
+ check(Date.now()<r.until,'狼队行动已结束')
+ if(Number.isSafeInteger(e.seq)){
+ if(e.seq<= (r.knifeSeq[i]??-1))return
+ r.knifeSeq[i]=e.seq
+ }
+ }
+ r.answers[i]=t
+ board(r).onPick(r,i,t)
+ if(!timed(r)&&!votes.includes(r.phase)&&!voters(r).length)resolve(r)
+}
+module.exports={view,act,channel,canTalk,tick}

@@ -1,0 +1,440 @@
+const assert=require('node:assert/strict'),{fresh,view,act,board,tick}=require('./rules'),{api,server}=require('./server')
+let r
+const go=(i,op,target)=>act(r,'u'+i,{op,target,rev:r.rev})
+const get=i=>view(r,'u'+i)
+function init(){
+ r=fresh('u0')
+ for(let i=1;i<12;i++)go(i,'join')
+ go(0,'start')
+}
+function waitWithdrawal(){
+ assert.equal(r.phase,'退水')
+ r.until=Date.now()-1;tick(r)
+ passSkills()
+}
+function passSkills(){
+ if(r.phase==='技能等待'&&r.shot<0){r.until=Date.now()-1;tick(r)}
+}
+const afterBlast=()=>{passSkills();if(r.phase==='首夜遗言')go(r.queue[0],'advance')}
+function vote(f){
+ if(r.phase==='退水')return waitWithdrawal()
+ const rev=r.rev
+ for(let i=0;i<12&&rev===r.rev;i++)if(get(i).task)go(i,'pick',f(i,get(i).task))
+ if(r.rev===rev&&r.until){r.until=Date.now()-1;tick(r)}
+ assert.notEqual(r.rev,rev)
+ passSkills()
+}
+function finish(){while(r.queue.length)go(r.queue[0],'advance')}
+function first(){
+ init();r.roles=board(r).roles.slice();vote(()=>5)
+ assert.equal(get(5).channel,'狼队');assert(!get(4).mic)
+ vote(i=>i===0?4:i===4?5:9)
+ vote(()=>-1)
+ vote(i=>i<2?-1:-2)
+ const firstSeat=r.queue[0];assert(get(firstSeat).mic);assert(!get(1-firstSeat).mic)
+ assert.throws(()=>go(1-firstSeat,'advance'))
+ assert(r.until>Date.now()+119000)
+ r.until=Date.now()-1;tick(r);assert.equal(get(0).speaker,1-firstSeat)
+}
+first();const lastCandidate=r.queue[0];finish();waitWithdrawal();vote(i=>i%2);assert.deepEqual(r.queue,[lastCandidate,1-lastCandidate])
+assert.equal(r.phase,'警长 PK 发言')
+assert.deepEqual([...r.queue].sort(),[0,1])
+finish();assert(!get(0).task);assert(!get(1).task)
+let saved=structuredClone(r)
+vote(()=>0);assert.equal(r.badge,0)
+go(9,'advance')
+assert.equal(r.phase,'警长选序')
+assert.deepEqual(get(0).task.buttons.map(b=>b.label),['死左','死右'])
+assert(!get(1).task)
+go(0,'pick',-1);assert.equal(r.queue[0],8)
+while(r.queue[0]!==0)go(r.queue[0],'advance')
+assert(r.until>Date.now()+149000)
+finish();assert.equal(r.phase,'警长归票');go(0,'pick',3)
+assert(get(1).task.prompt.includes('4号'));go(1,'pick',2)
+r=saved;vote(i=>i%2)
+assert.equal(r.badge,-1);assert.equal(r.phase,'首夜遗言')
+assert(r.until>Date.now()+119000)
+assert(get(9).mic&&!get(0).mic&&!get(5).blast)
+assert.equal(get(0).review,undefined)
+assert.equal(get(0).ballots.length,2)
+go(9,'advance');assert.equal(r.phase,'讨论')
+assert.equal(get(9).channel,'观战席')
+const expectedPK=r.queue.filter(i=>i<2).reverse();finish();vote(i=>i===0?1:i===1?0:-1);assert.deepEqual(r.queue,expectedPK)
+assert.equal(r.phase,'放逐 PK 发言')
+finish();assert(!get(0).task);assert(!get(1).task)
+saved=structuredClone(r)
+vote(i=>i===2?1:i===3?0:-1)
+assert.equal(r.phase,'夜晚');assert.deepEqual(r.dead,[9])
+r=saved;vote(()=>0);assert(r.dead.includes(0))
+first();go(5,'blast');afterBlast();assert.equal(r.day,2)
+vote(i=>i===0?4:10);vote(()=>-1)
+assert.equal(r.phase,'退水与自爆')
+assert.deepEqual(r.candidates,[0,1])
+assert(!r.off.includes(5))
+assert(r.until>Date.now()+4500&&r.until<=Date.now()+5000,'次日退水与自爆应为 5 秒')
+saved=structuredClone(r)
+tick(r);assert.equal(r.phase,'退水与自爆')
+r.until=Date.now()-1;tick(r)
+assert.equal(r.phase,'警长投票')
+assert(!get(0).task&&get(2).task)
+vote(()=>1);assert.equal(r.badge,1)
+r=structuredClone(saved)
+go(1,'pick',-1)
+assert.equal(r.phase,'退水与自爆')
+r.until=Date.now()-1;tick(r);assert.equal(r.badge,0)
+r=saved
+go(6,'blast');passSkills();assert.equal(r.day,3);assert.equal(r.badge,-1)
+assert(r.log.some(x=>x.includes('吞警徽')))
+first();finish();waitWithdrawal();vote(i=>i%2)
+go(5,'blast');afterBlast();vote(i=>i===0?4:10);vote(()=>-1)
+assert.equal(r.phase,'退水与自爆')
+r.until=Date.now()-1;tick(r)
+assert.equal(r.phase,'警长复投')
+vote(i=>i===2?0:i===3?1:-1)
+assert.equal(r.badge,-1);assert.equal(r.phase,'讨论')
+for(let k=0;k<100;k++){
+ init()
+ for(let j=0;r.phase!=='结束';j++){
+ assert(j<150);assert(!get(0).review)
+ if(r.queue.length){finish();continue}
+ vote((i,a)=>r.phase==='上警'?(i<3?-1:-2):['用药','猎人行动'].includes(r.phase)?-1:a.targets[0]??-1)
+ }
+}
+assert(get(0).review.length&&get(0).seats.every(a=>a.identity&&a.camp))
+const room=api({op:'create'}),code=room.code
+const guests=Array.from({length:11},()=>api({op:'join',code}))
+assert.throws(()=>api({op:'join',code}))
+api({op:'start',id:room.id,code,rev:0})
+const states=[room,...guests].map(({id})=>api({op:'sync',id,code}))
+const wolf=states.find(x=>x.s.role==='狼人'),other=states.find(x=>x.s.role==='村民')
+assert.throws(()=>api({op:'signal',id:wolf.id,code,rev:1,to:other.s.me,desc:{type:'offer',sdp:'mock'}}))
+server.listen(0,'127.0.0.1',async()=>{
+ try{
+ const url='http://127.0.0.1:'+server.address().port
+ const html=await (await fetch(url)).text()
+ assert(html.includes('</script>'));new Function(html.split('<script>')[1].split('</script>')[0])
+ const demo=await (await fetch(url+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"op":"demo"}'})).json()
+ assert.equal(demo.s.seats.length,12)
+ console.log('OK: 100 games, PK x2, blasts, timer, rooms, channel checks, HTTP demo')
+ }finally{server.close()}
+})
+
+
+first()
+assert.equal(get(3).seats[0].hand,'up')
+assert.equal(get(3).seats[2].hand,'')
+finish()
+assert(r.until-Date.now()>4900&&r.until-Date.now()<=5000,'发言后退水应为 5 秒')
+assert.deepEqual(get(0).task.buttons,[{label:'退水',value:-1}])
+assert(!get(2).task)
+go(0,'pick',-1)
+assert(!get(0).task)
+assert.equal(get(3).seats[0].hand,'down')
+assert.equal(get(3).seats[1].hand,'up')
+tick(r);assert.equal(r.phase,'退水')
+waitWithdrawal();assert.equal(r.badge,1)
+assert(get(3).seats.every(a=>!a.hand))
+first();finish();go(0,'pick',-1);go(1,'pick',-1)
+assert.equal(r.phase,'退水');waitWithdrawal();assert.equal(r.badge,-1)
+first();go(5,'blast');afterBlast();vote(i=>i===0?4:10);vote(()=>-1)
+go(1,'pick',-1)
+assert.equal(get(3).seats[1].hand,'down')
+assert.equal(get(3).seats[0].hand,'up')
+init();r.roles=board(r).roles.slice();vote(()=>5)
+vote(i=>i===0?4:i===4?5:9);vote(()=>-1)
+const before=structuredClone(get(11))
+go(0,'pick',-1);go(1,'pick',-2)
+assert.equal(get(0).seats[0].hand,'up')
+assert(get(1).seats[1].tag.includes('不上警'))
+assert.deepEqual(get(11),before)
+for(let j=2;j<11;j++)go(j,'pick',j===2?-1:-2)
+assert.deepEqual(get(11),before)
+go(11,'pick',-2)
+r.until=Date.now()-1;tick(r)
+for(let j=0;j<12;j++){
+ assert.deepEqual(get(j).seats.filter(a=>a.hand==='up').map(a=>a.n),[1,3])
+ assert(get(j).log.includes('上警名单 · 1号、3号'))
+}
+console.log('Private signup and simultaneous reveal OK')
+{
+const host=api({op:'create',name:'A'}),code=host.code
+const req=(p,op='sync',target)=>api({op,code,id:p.id,target,rev:p.s.rev})
+const guest=api({op:'join',name:'B',code})
+let a=req(host,'seat',11)
+assert(a.s.owner&&a.s.me===11&&!a.s.seats[0])
+let b=req(guest)
+a=req(a,'seat',1);b=req(b);assert.equal(b.s.swap,11)
+b=req(b,'accept',11);a=req(a)
+assert.equal(a.s.me,1);assert(a.s.owner);assert.equal(b.s.me,11)
+let obs=api({op:'watch',code})
+assert(obs.s.watch&&!obs.s.mic)
+obs=req(obs,'seat',0);assert.equal(obs.s.me,0)
+for(let k=0;k<9;k++)api({op:'join',code})
+a=req(a);a=req(a,'start')
+const w=api({op:'watch',code})
+assert(w.s.watch&&!w.s.mic&&!w.s.channel&&!w.s.task&&!w.s.blast)
+assert(w.s.seats.every(x=>!x.tag.includes('狼')))
+assert.throws(()=>req(w,'pick',0))
+assert.throws(()=>req(a,'seat',5))
+assert.equal(w.s.count,12)
+console.log('Seats, owner and spectator privacy OK')
+}
+{
+const starts=new Set(),directions=new Set()
+for(let k=0;k<50;k++){
+ first();finish();go(0,'pick',-1);go(1,'pick',-1);waitWithdrawal();go(9,"advance")
+ const order=[0,1,2,3,4,5,6,7,8,10,11]
+ if(r.direction==='逆时针')order.reverse()
+ const start=order.indexOf(r.queue[0])
+ assert.deepEqual(r.queue,order.slice(start).concat(order.slice(0,start)))
+ starts.add(r.queue[0]);directions.add(r.direction)
+}
+assert(starts.size>1&&directions.size===2)
+console.log('Random starting seat and directions OK')
+}
+{
+init();r.roles=board(r).roles.slice();vote(()=>5)
+assert(get(5).task.targets.includes(5))
+assert(!get(0).task.targets.includes(0))
+vote(i=>i===4?6:5);assert.equal(r.knife,5)
+vote(()=>-2);assert.equal(r.knife,-1)
+assert.equal(get(5).wolfHistory[0].to,5)
+assert.equal(get(5).wolfHistory[0].picks.length,4)
+for(const x of [get(0),get(1),get(4),get(9),view(r,'observer',12)])assert(!JSON.stringify(x).includes('wolfHistory'))
+for(let bots=0;bots<=11;bots++){
+ let a=api({op:'create',bots}),code=a.code
+ assert.equal(a.s.count,1+bots);assert.equal(a.s.bots,bots)
+ if(bots){
+ a=api({op:'seat',id:a.id,rev:0,code,target:11})
+ assert.equal(a.s.me,11);assert(a.s.seats[0].bot)
+ }
+ for(let j=1;j<12-bots;j++)api({op:'join',code})
+ a=api({op:'start',id:a.id,code,rev:a.s.rev})
+ assert(a.s.owner);assert.equal(a.s.count,12)
+}
+assert.throws(()=>api({op:'create',bots:12}))
+console.log('Self selection, save, bot counts 0-11 and exchange OK')
+}
+{
+const a=api({op:'create',bots:10}),code=a.code
+const call=(p,op='sync',target)=>api({id:p.id,op,code,target,rev:p.s.rev})
+let b=api({op:'join',code}),w=api({op:'watch',code})
+assert.throws(()=>call(b,'kick',0))
+assert.throws(()=>call(a,'transfer',2))
+assert.throws(()=>call(a,'transfer',w.s.me))
+let owner=call(a,'kick',1)
+assert.equal(owner.s.count,11);assert(call(b).removed)
+b=api({op:'join',code})
+owner=call(owner,'kick',w.s.me);assert(call(w).removed)
+const old=call(owner,'transfer',1)
+assert(!old.s.manage&&!old.s.owner)
+assert.throws(()=>call(old,'start'))
+owner=call(b)
+assert(owner.s.owner)
+owner=call(owner,'start')
+owner=call(owner,'kick',0)
+assert(owner.s.seats[0].bot&&owner.s.count===12&&call(a).removed)
+assert.throws(()=>call(owner,'kick',1))
+console.log('Host management OK')
+}
+{
+init();r.roles=board(r).roles.slice()
+const real=Date.now,start=r.until-15000
+let ms=start
+Date.now=()=>ms
+assert.equal(get(5).channel,'');assert(!get(0).task)
+go(4,'pick',5)
+ms=start+14999;tick(r);assert.equal(r.phase,'混血儿行动')
+ms++;tick(r);assert.equal(r.phase,'夜晚');assert.equal(r.until-ms,30000,'狼人/预言家 15-45 秒')
+go(5,'pick',9);go(6,'pick',9);go(7,'pick',8);go(8,'pick',9);go(0,'pick',9)
+assert.deepEqual(get(6).seats[9].knives,[6,7,9])
+assert.deepEqual(get(5).seats[8].knives,[8])
+for(const v of [get(1),get(4),get(0),view(r,'observer',12)])assert(!JSON.stringify(v).includes('knives'))
+ms=start+44999;tick(r);assert.equal(r.phase,'夜晚')
+ const lockRev=r.rev
+ go(5,'pick',5);go(5,'pick',8);go(6,'pick',8)
+ assert.deepEqual(get(8).seats[8].knives,[6,7,8])
+ assert.deepEqual(get(8).seats[9].knives,[9])
+ assert.equal(r.rev,lockRev);assert(!get(0).task)
+ms++;tick(r);assert.equal(r.phase,'用药');assert.equal(r.until-ms,15000,'女巫 45-60 秒')
+assert(!get(5).seats[9].knives);assert.equal(r.knife,8);assert.throws(()=>act(r,'u5',{op:'pick',rev:lockRev,target:2}))
+go(1,'pick',-1);assert.equal(r.phase,'用药')
+ms=start+60000;tick(r);assert.equal(r.phase,'上警')
+init();r.roles=board(r).roles.slice();ms+=60000;tick(r);assert.equal(r.phase,'上警');assert(r.model>=0&&r.model!==4);assert.equal(r.knife,-1)
+Date.now=real
+console.log('Timed phases and wolf-only targets OK')
+}
+{
+const a=api({op:'create',bots:10,photo:'data:image/jpeg;base64,/9j/AAAA'}),code=a.code
+const b=api({op:'join',code})
+const key=b.s.seats[0].pic
+assert(b.photos[key])
+const moved=api({op:'seat',code,id:a.id,rev:0,target:11})
+assert.equal(moved.s.seats[11].pic,key)
+assert(!api({op:'sync',code,id:b.id,cached:[key]}).photos[key])
+assert(!api({op:'avatar',code,id:a.id,photo:''}).s.seats[11].pic)
+init();r.roles=board(r).roles.slice()
+assert.deepEqual(get(5).seats.filter(x=>x.pack).map(x=>x.n),[7,8,9])
+assert(!get(0).seats.some(x=>x.pack))
+assert(!view(r,'observer',12).seats.some(x=>x.pack))
+console.log('Avatar and private team checks OK')
+}
+{
+const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
+const results=new Function(html.slice(html.indexOf('function seerResults'),html.indexOf('function render()'))+';return seerResults')()
+init();r.roles=board(r).roles.slice();vote(()=>5)
+go(0,'pick',5)
+assert.deepEqual(results(get(0)),{6:'狼人'})
+assert.deepEqual(results(get(2)),{})
+assert.deepEqual(results(view(r,'observer',12)),{})
+assert.deepEqual(results({role:'预言家',note:'11号好人　1号狼人　'}),{11:'好人',1:'狼人'})
+console.log('Private seer badges OK')
+}
+
+{
+ init();r.roles=board(r).roles.slice();vote(()=>5);vote(i=>i===0?5:9);vote(()=>10);vote(()=>-2)
+ assert.deepEqual(r.queue,[9,10]);assert.equal(r.phase,'首夜遗言')
+ assert(!get(10).mic&&get(9).mic);assert.equal(view(r,'watch',12).review,undefined)
+ assert(!get(9).seats[5].identity)
+ r.until=Date.now()-1;tick(r);assert(get(10).mic&&!get(9).mic)
+ assert(r.until>Date.now()+119000);go(10,'advance');assert.equal(r.phase,'讨论')
+ assert(r.history.some(x=>x.action==='用毒'&&x.to===10))
+}
+for(const double of [true,false]){
+ init();r.roles=board(r).roles.slice();vote(()=>5);vote(i=>i===0?5:9);vote(()=>double?10:-2);vote(i=>i===0?-1:-2)
+ if(double)finish()
+ assert.deepEqual(get(0).task.buttons.map(b=>b.label),['警左','警右'])
+ go(0,'pick',-2);assert.equal(r.queue[0],1);assert.equal(r.queue.at(-1),0)
+ finish();r.until=Date.now()-1;tick(r);assert.equal(r.phase,'投票')
+}
+
+{
+ init();r.roles=board(r).roles.slice();vote(()=>5);vote(i=>i===0?5:9);vote(()=>-2);vote(i=>i===7?-1:-2)
+ go(7,'pick',-1)
+ assert.deepEqual(r.queue.map(i=>i+1),[7,6,5,4,3,2,1,12,11,10,9,8])
+ finish();go(7,'pick',-1);vote(()=>-1)
+ assert.equal(r.day,2);assert(r.until>Date.now()+44900)
+ const rev=r.rev
+ for(const i of [5,6,7,8])go(i,'pick',1)
+ for(const i of [5,6,7])for(const seq of [1,3,2])act(r,'u'+i,{op:'pick',rev,seq,target:seq})
+ assert.equal(r.phase,'夜晚');assert.deepEqual(get(5).seats[3].knives,[6,7,8])
+ r.until=Date.now()-1;tick(r);assert.equal(r.knife,3);assert.deepEqual(get(5).wolfHistory.map(x=>x.to),[9,3])
+}
+{
+ const real=Date.now;let now=real()
+ try{
+ Date.now=()=>now
+ let a=api({op:'demo'})
+ const play=(op,target)=>api({op,id:a.id,code:a.code,rev:a.s.rev,target})
+ for(let n=0;n<240&&a.s.phase!=='结束';n++){
+ const {task,until}=a.s
+ if(until){now=until+1;a=play('sync')}
+ else if(task)a=play('pick',task.buttons[0]?.value??task.targets[0])
+ else a=play('sync')
+ }
+ assert.equal(a.s.phase,'结束')
+ const next=play('again')
+ assert.equal(next.s.round,2);assert.equal(next.s.phase,'混血儿行动')
+ assert.equal(next.s.me,a.s.me);assert.equal(next.s.bots,11)
+ assert(!next.s.review&&!next.s.winner&&!next.s.ballots.length)
+ assert.throws(()=>play('again'))
+ }finally{Date.now=real}
+}
+
+// 所有投票/上警阶段限时 15 秒，超时按弃票结算
+{
+ const real=Date.now;let ms=real()
+ try{
+  Date.now=()=>ms
+  init();r.roles=board(r).roles.slice()
+  const base=r.until-15000
+  ms=base
+  go(4,'pick',5)                       // 混血儿选榜样
+  ms=base+15000;tick(r)                // → 夜晚
+  go(5,'pick',9);go(6,'pick',9);go(7,'pick',8);go(8,'pick',9);go(0,'pick',9)
+  ms=base+45000;tick(r)                // → 用药
+  ms=base+60000;tick(r)                // 用药超时 → 出局技能等待
+  passSkills()                          // 跳过技能等待 → 上警
+  assert.equal(r.phase,'上警')
+  assert.equal(r.until-ms,15000,'上警应为 15 秒')
+  go(0,'pick',-1);go(1,'pick',-1)      // 两人上警，其余不表态
+  ms=base+75000;tick(r)                // 上警超时
+  assert.equal(r.phase,'竞选发言','上警超时应自动结算')
+  assert(r.off.includes(2)&&!r.off.includes(0)&&!r.off.includes(1),'超时未表态者视为不上警')
+  finish()                             // 竞选发言结束 → 退水
+  assert.equal(r.phase,'退水')
+  r.until=Date.now()-1;tick(r)         // 退水超时 → 警长投票
+  assert.equal(r.phase,'警长投票')
+  assert.equal(r.until-Date.now(),15000,'警长投票应为 15 秒')
+  go(2,'pick',0)                       // 仅 2 号投票，其余弃票
+  r.until=Date.now()-1;tick(r)         // 警长投票超时
+  assert.equal(r.badge,0,'超时后按已投票结算，未投者弃票')
+ }finally{Date.now=real}
+}
+{
+ init();r.roles=board(r).roles.slice()
+ vote(()=>5);vote(i=>i===0?5:9);vote(()=>-2);vote(i=>i===0?-1:-2)
+ finish();go(0,'pick',-2);finish();r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'投票')
+ assert(r.until-Date.now()>14900&&r.until-Date.now()<=15000,'放逐投票应为 15 秒')
+ let voted=false
+ for(let i=0;i<12&&!voted;i++)if(get(i).task){go(i,'pick',5);voted=true}
+ r.until=Date.now()-1;tick(r)
+ assert.notEqual(r.phase,'投票','放逐投票超时应自动结算')
+ console.log('Vote/elect phases 15s limit and timeout-abstain OK')
+}
+
+
+// 新规则：出局玩家夜间可听狼人、技能等待、放逐标记、投票到时公布、归票平票等
+{
+ init();r.roles=board(r).roles.slice()
+ vote(()=>5)                                  // 混血儿
+ vote(i=>i===0?5:9);vote(()=>-2);vote(i=>i===0?-1:-2) // 建警长流程
+ finish();go(0,'pick',-2);finish();r.until=Date.now()-1;tick(r)
+ // 走到夜晚；先让某人出局以验证观战可听狼队
+ vote(()=>0);passSkills()                      // 放逐出局
+ assert(r.dead.length>=1)
+ const dead=r.dead[0]
+ // 推进到夜晚
+ while(r.phase!=='夜晚'&&r.phase!=='结束'){if(r.queue.length){finish();continue}if(r.phase==='警长选序'){go(r.badge,'pick',-1);continue}if(r.phase==='警长归票'){go(r.badge,'pick',-1);continue}if(r.phase==='技能等待'){passSkills();continue}if(r.task&&get(dead).task)go(dead,'pick',-1);else if(get(dead).task)go(dead,'pick',-1);else{r.until=Date.now()-1;tick(r)}}
+ if(r.phase==='夜晚'){
+  const wolf=r.roles.findIndex(x=>x==='狼人')
+  assert.equal(get(dead).channel,'狼队','出局玩家夜间应在狼队频道可听')
+  assert.equal(get(dead).mic,false,'出局玩家只能听不能说')
+  assert.equal(get(wolf).channel,'狼队')
+ }
+ console.log('Eliminated player can listen to wolf channel OK')
+}
+{
+ init();r.roles=board(r).roles.slice()
+ // 夜晚时长：混血儿15 + 狼人预言家30 + 女巫15 = 60
+ assert(r.until-Date.now()===15000)
+ const real=Date.now;let ms=r.until-15000
+ try{
+  Date.now=()=>ms
+  go(4,'pick',5)
+  ms+=15000;tick(r);assert.equal(r.phase,'夜晚');assert.equal(r.until-ms,30000)
+  go(5,'pick',9);go(6,'pick',9);go(7,'pick',8);go(8,'pick',9);go(0,'pick',9)
+  ms+=30000;tick(r);assert.equal(r.phase,'用药');assert.equal(r.until-ms,15000)
+  ms+=15000;tick(r);assert.equal(r.phase,'上警','首夜刀口在选举后结算')
+ }finally{Date.now=real}
+ console.log('Night 15+30+15 timeline OK')
+}
+{
+ init();r.roles=board(r).roles.slice()
+ // 上警发言期间随时退水：先走到上警阶段
+ vote(()=>5);vote(i=>i===0?5:9);vote(()=>-2)   // 混血儿/夜晚/用药
+ passSkills()
+ assert.equal(r.phase,'上警')
+ go(0,'pick',-1);go(1,'pick',-1);go(2,'pick',-2)
+ for(let i=3;i<12;i++)go(i,'pick',-2)
+ r.until=Date.now()-1;tick(r)                  // 结算上警 → 竞选发言
+ assert.equal(r.phase,'竞选发言')
+ assert.equal(get(0).canWithdraw,true)
+ go(0,'withdraw')
+ assert.equal(get(1).seats[0].hand,'down','退水即时可见')
+ assert(!get(1).seats[0].tag.includes('上警'))
+ assert.equal(r.candidates.length,1)
+ console.log('Withdraw anytime during election speeches OK')
+}
+console.log('All new-rule checks OK')

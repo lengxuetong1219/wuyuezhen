@@ -1,0 +1,917 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>雾月镇 · 十二席</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#29251f,transparent 65%),#0c0d0f;color:#f7e9cd;font:15px/1.6 system-ui;min-height:100vh}main{max-width:650px;margin:auto;padding:24px 16px 60px;text-align:center}h1,h2{font-family:serif;font-weight:400;margin:8px}h1{font-size:42px;letter-spacing:14px;text-indent:14px}small,.muted{color:#b8b1a5;font-size:12px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{color:#d9b779;letter-spacing:2px;font-size:12px;border-bottom:1px solid #423a2f;padding-bottom:12px}button,input{border:1px solid #514533;background:#201e1b;color:inherit;border-radius:10px;font:inherit;padding:11px;cursor:pointer;min-width:0}button:hover{border-color:#eaca86}button:disabled{opacity:.47}input{background:#111113;text-align:center;width:100%;cursor:text}.gold{color:#251b0a;background:linear-gradient(115deg,#f6dea9,#c29a57);font-weight:bold}.red{color:#ffab99;border-color:#a45143}.row>*{flex:1}#home{max-width:380px;margin:auto}#home>*{margin-bottom:12px}#home>button{width:100%}svg{display:block;margin:4vh auto 0;width:168px}#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:16px 0}.seat{padding:7px 2px;background:#19191b;border-color:#333130;overflow:hidden}.seat b{display:block;font:22px Georgia;color:#daba7f}.seat span,.seat small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px;min-height:18px}.dead{opacity:.52}.active{border-color:#f8d697;box-shadow:0 0 12px #f3c77033}.pick{background:#332b1f;border-color:#ac894e}#turn{border:1px solid #4f402b;background:#221f19;padding:10px;border-radius:12px;color:#f5d290}#buttons button{margin:5px 2px}#log{text-align:left;color:#bfb8ab;font-size:13px;overflow-wrap:anywhere}#log div{border-bottom:1px solid #ffffff12;padding:9px 0}#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#ffe5b5;color:#28231b;border-radius:8px;width:max-content;max-width:92%;z-index:5}#msg:not(:empty){padding:12px}#role{color:#ecc886;margin:10px 0}#clock{font-variant-numeric:tabular-nums}details{text-align:left;padding:12px 0;color:#cabda8}summary{cursor:pointer}
+
+.slot{min-width:0;display:flex;flex-direction:column;gap:3px}
+.slot .seat{width:100%;flex:1}
+.slot select{width:100%;min-width:0;font:13px system-ui;text-align:center;border:1px solid #403930;color:#bfb49d;background:#151518;border-radius:8px;padding:7px 0;color-scheme:dark}
+.slot select.marked{border-color:#997947;color:#ffda92;background:#302719}
+.slot select.wolf{border-color:#874d45;color:#ffb0a4;background:#361f21}
+
+.seat{position:relative}
+.hand{position:absolute;right:3px;top:3px;font:normal clamp(14px,3.8vw,19px)/1.1 "Segoe UI Emoji","Apple Color Emoji",sans-serif;pointer-events:none}
+.hand.down{transform:rotate(180deg);filter:grayscale(1);opacity:.82}
+@media(max-width:380px){.seat:has(.hand) b{padding-right:11px}}
+#grid{grid-template-columns:repeat(2,clamp(102px,27vw,130px));grid-template-rows:repeat(6,auto);grid-auto-flow:column;justify-content:space-between;gap:7px 0}
+.slot{gap:0;border:1px solid #403930;border-radius:11px;overflow:hidden;background:#19191b}
+.slot .seat{display:grid;grid-template-columns:31px minmax(0,1fr);align-items:center;padding:4px 3px;text-align:left;border-radius:9px}
+.slot .seat b{grid-row:1/3;text-align:center;font-size:19px}
+.slot .seat span,.slot .seat small{grid-column:2;min-width:0;min-height:16px;line-height:16px}
+.slot .seat:has(.hand) span{padding-right:18px}
+.slot select{font-size:12px;min-height:30px;padding:3px 0;border:0;border-top:1px solid #403930;border-radius:0}
+@media(max-width:380px){main{padding-inline:9px}}
+
+.portrait{display:block;background:#1f1a10;background-size:400% 200%;border:1px solid #c49c57;border-radius:50%;width:42px;height:42px}
+.slot .seat.own{grid-template-columns:44px minmax(0,1fr);background:#272019;border-color:#b39051}
+.own .portrait{grid-column:1;grid-row:1/4;justify-self:center}
+.slot .seat.own b{grid-column:2;grid-row:1;font-size:15px;text-align:left}
+.slot .seat.own small{white-space:normal}
+#card{color:#f6d697;background:#191716;border:1px solid #b39051;border-radius:20px;padding:22px}
+#card::backdrop{background:#080809da}
+#card .portrait{width:144px;height:144px;border-radius:50%}
+#card button{width:100%}
+.portrait.sheet1{background-image:url(sheet1.png)}.portrait.sheet3{background-image:url(sheet3.png)}#botSettings:not([hidden]){display:block}.portrait:not(.sheet1):not(.sheet3)::before{content:'☾';font:28px/40px Georgia;color:#efcc85}#card .portrait::before{font:92px/144px Georgia}#admin{background:#211d17;border-radius:12px;padding:10px 14px;margin:10px 0}#admin summary{color:#efce90}#members>div{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #ffffff16}#members span{flex:1;overflow-wrap:anywhere;font-size:13px}#members button{font-size:13px;padding:8px}
+body.play{background:#142931;color:white}
+.play main{max-width:600px;padding:0;position:relative;isolation:isolate}
+.play main:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#12374444,transparent 55%,#08243699),url(village.webp) center/cover,#539ba8}
+.play.night main:before{filter:brightness(.55) hue-rotate(20deg)}
+.play header{background:#102733df;border:0;padding:10px 16px 3px;color:#ffdda3}
+#table{--side:clamp(72px,19vw,92px);position:relative;padding-bottom:98px;min-height:100svh}
+#table>.row:first-child{background:#102733df;padding:5px 10px 9px;border-radius:0 0 20px 20px}
+#table button{font-size:13px;padding:7px}
+#table>.row button{background:#ffffff0b;border-color:#ffffff30}
+#table #grid{position:absolute;top:65px;left:0;right:0;grid-template-columns:repeat(2,var(--side));grid-template-rows:repeat(6,clamp(85px,12.3svh,107px));margin:0;gap:0;pointer-events:none}
+#table .slot{background:none;border:none;overflow:visible;pointer-events:auto}
+#table .seat{padding:0;position:relative;display:flex;flex-direction:column;align-items:center;background:none;border:none;box-shadow:none;overflow:visible;gap:0;text-align:center}
+#table .seat .portrait{width:clamp(44px,6.3svh,60px);height:clamp(44px,6.3svh,60px);border:2px solid var(--tone,#debc80);box-shadow:0 0 0 2px #523b25,0 3px 8px #091c2b99;display:grid;place-items:center;background-color:#342817}
+#table .seat .portrait:before{line-height:1}
+#table .seat .unknown{background:radial-gradient(circle at 50% 26%,#607e84,#122632);font:22px Georgia}
+#table .seat .unknown:before{content:attr(data-symbol);font:22px Georgia;color:#ffdc99}
+#table .seat.active .portrait{box-shadow:0 0 0 3px #c0ff69,0 0 15px #bbff41}
+#table .seat.pick .portrait{outline:2px dashed #f8ef83;outline-offset:3px}
+#table .seat b{position:absolute;top:0;left:3px;padding:1px 4px;background:#132932;border:1px solid #debc80;border-radius:20px;font: bold 13px Georgia;color:#ffe8b0}
+#table .seat span,#table .seat small{display:block;max-width:100%;padding:0 3px;background:#081d29ce;font-size:11px;line-height:15px;min-height:0;color:white;border-radius:4px}
+#table .seat span{margin-top:3px}
+#table .seat small{color:var(--tone,#ffe3aa);font-weight:600}
+#table .seat .hand{top:0;right:1px}
+#center{margin:15px var(--side) 0;padding:10px;background:#0a1d2be0;border:1px solid #c6e5ed47;border-radius:14px;font-size:13px;max-height:clamp(482px,71svh,640px);overflow:auto}
+#center h2{font-size:18px;color:#ffde93;margin:0}
+#role{margin:5px 0;font-weight:bold}
+#turn{background:#304656;border:none;padding:7px}
+#clock{display:block;color:#ffda78;font-size:18px}
+#sequence,#center small,.muted{color:#c8dae0;font-size:11px}
+#center details{padding:6px 0;color:#ffdf9b}
+#center #log{font-size:12px;color:#e0e9ee}
+#center #members>div{flex-wrap:wrap}
+#center #members span{flex-basis:100%}
+#center #buttons{position:sticky;top:0;z-index:2;background:#0c1c25f2;padding:6px 0;margin:0 -6px;border-radius:6px}
+#center #buttons button{background:#bce26d;color:#142810;border:0;font-weight:bold}
+#center #buttons .red{background:#ffaba4}
+#dock{position:fixed;z-index:3;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,600px);background:#10232ef5;padding:7px 14px max(7px,env(safe-area-inset-bottom));border-top:1px solid #ffdc9166}
+#dock #mic{background:#bde577;color:#203413;font-weight:bold;flex:2}
+#dock #mic.live{background:#ffc07a}
+#dock p{margin:3px 0 0}#meter{font-size:11px}#voiceError{color:#ffb090}
+#msg{z-index:8;bottom:105px}
+#marker{border:1px solid #af9259;border-radius:16px;background:#102432;color:#fff;width:min(90vw,360px)}
+#marker::backdrop{background:#0009}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px auto}
+#choices button{padding:11px 1px;font-size:13px;background:#1c3341}
+#marker h2{font-size:19px}
+#table{min-height:max(calc(100svh - 32px),calc(164px + 6 * clamp(85px,12.3svh,107px)))}
+#table .seat .knives{position:absolute;top:14px;right:0;background:#9f2531;color:#fff6d6;border:1px solid #ffc3a5;border-radius:6px;max-width:70px;overflow-wrap:anywhere;font:bold 11px/15px system-ui;padding:1px 3px;box-shadow:0 2px 5px #0008}
+#table .seat .unknown:before{content:attr(data-symbol)}
+#table .seat.own{background:none;border:none}
+#myPhoto{width:54px;height:54px;flex:none;border-radius:50%;object-fit:cover;border:2px solid #edc17f}
+#table .seat .custom{background-size:cover;background-position:center}
+#table .seat .custom:before{display:none}
+#table .seat.pack .portrait{border:3px solid #ff5055;box-shadow:0 0 0 2px #7a091b,0 0 12px #ff3030}
+#table .seat.pack small{color:#fff;background:#b91933;font-weight:800;letter-spacing:1px}
+#table .seat.pack.active .portrait{outline:3px solid #bdff65}
+#pack{color:#ffd1cb;background:#7b1426;border:1px solid #ff7779;border-radius:9px;font-size:13px;padding:5px;margin:5px 0}
+#card button{margin:4px 0}
+
+#table{--diam:clamp(47px,7svh,67px)}
+#table .seat .portrait{width:var(--diam);height:var(--diam);border:3px solid var(--tone);box-shadow:0 0 0 2px #514030,0 0 0 3px #ffdfa2aa,inset 0 0 0 1px #362619}
+#table .seat b{top:calc(var(--diam) - 16px);left:50%;transform:translateX(-50%);padding:0;border:0;background:none;color:white;font:bold 24px/24px Georgia;z-index:2;text-shadow:1px 2px 2px #091522;-webkit-text-stroke:3px #13151c;paint-order:stroke fill}
+#table .seat .chip{position:absolute;top:calc(var(--diam) - 21px);left:0;height:25px;min-width:24px;padding:0 2px;display:grid;place-items:center;font:700 11px system-ui;color:white;clip-path:polygon(50% 0,100% 19%,100% 81%,50% 100%,0 81%,0 19%);z-index:3}
+#grid .slot:nth-child(n+7) .chip{left:auto;right:0}
+#table .seat span{margin-top:8px;line-height:14px}
+#table .seat small{line-height:14px}
+#table .seat .knives{top:1px;z-index:4}
+#table .seat.pack .portrait{border-color:#ff3d4f;box-shadow:0 0 0 2px #82061e,0 0 12px 3px #ff313e}
+#table .seat.pack small{letter-spacing:0}
+#table .seat .hand{z-index:3}
+#table .seat .outmark{position:absolute;z-index:4;left:50%;top:calc(var(--diam) - 14px);transform:translateX(-50%);font:700 14px/14px "Segoe UI Emoji",sans-serif;color:#ffd6cf;background:#5a1d1d;border:1px solid #ff9b8a;border-radius:6px;padding:0 3px;white-space:nowrap;box-shadow:0 1px 4px #0008}
+#table .seat .outmark.exile{background:#2b2b2b;border-color:#ffd06b;color:#ffd06b}
+#table .seat.active .portrait{outline:3px solid #bbff64;outline-offset:2px}
+#table .seat.pick .portrait{outline:2px dashed #ffdf68;outline-offset:2px}
+#center{border-radius:0 0 12px 12px;border-bottom:5px solid #e8a52b;background:#0c1c25dc}
+#table #turn{background:linear-gradient(100deg,#174268,#335e76);border:1px solid #7696ac}
+#table #log div{border:0;border-radius:7px;padding:7px;margin:5px 0;background:#344954}
+#table #grid{grid-template-rows:repeat(6,max(12.3svh,calc(var(--diam) + 41px)))}
+#table{min-height:calc(172px + 6 * max(12.3svh,calc(var(--diam) + 41px)))}
+@media(max-width:360px){#table .seat .chip{min-width:21px;font-size:10px}#table .seat b{font-size:21px}}
+
+#table .seat .identity{position:absolute;z-index:3;top:-7px;left:1px;border-radius:12px;border:1px solid #ffffff85;color:white;line-height:16px;font-size:11px;padding:0 6px;letter-spacing:1px;box-shadow:0 1px 4px #0007;white-space:nowrap}
+#grid .slot:nth-child(n+7) .identity{right:1px;left:auto}
+#table .seat .knives{top:16px;right:0}
+#grid .slot:nth-child(n+7) .knives{left:0;right:auto}
+#table .seat.own .chip{color:white}
+#grid .slot:nth-child(n+7) .hand{right:auto;left:0}
+#table .seat.dead.own{opacity:1}
+#table .seat.dead.own .portrait{filter:grayscale(1)}
+#table .seat b{font-size:21px}
+.play.night #table .seat.pick .portrait{outline:0;box-shadow:0 0 0 2px #f9a83a,0 0 10px 3px #ffa329}
+.play.night #table .seat.pack .portrait{border:3px solid #ed2046;box-shadow:0 0 0 2px #ffc757,0 0 12px 3px #ec3944}
+.play.night #table .seat:has(.knives) .portrait{filter:brightness(.55)}
+
+#table .seat .verified{position:absolute;top:calc(var(--diam) - 31px);right:0;z-index:5;padding:2px 4px;border:1px solid #ffffffcc;border-radius:6px;background:#07663c;color:white;font:700 11px/14px system-ui;box-shadow:0 1px 4px #0009}
+#table .seat .verified.evil{background:#b21032}
+#grid .slot:nth-child(n+7) .verified{right:auto;left:0}
+#table .seat:has(.verified) .hand{top:-5px}
+#table .seat.dead:has(.verified){opacity:1}
+#table .seat.dead:has(.verified) .portrait{opacity:.48}
+#table #grid .slot .seat :is(.verified,.identity){top:-7px;left:1px;right:auto}
+#table #grid .slot:nth-child(n+7) .seat :is(.verified,.identity){left:auto;right:1px}
+#table #grid .slot .seat .hand{top:-4px;left:auto;right:0}
+#table #grid .slot:nth-child(n+7) .seat .hand{left:0;right:auto}
+#dock .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#dock button{padding:8px 0;font-size:clamp(12px,3.3vw,15px);min-height:43px}
+#dock #explode{background:#a92a43;color:white;border-color:#e77a85}
+#dock #done{background:#ffc955;color:#361d0d}
+#dock button[hidden]{visibility:hidden;display:block!important}
+#dock .row:has(#explode[hidden]):has(#done[hidden]){grid-template-columns:0 1fr 1fr 0}
+#report{width:min(96vw,530px);height:min(94dvh,890px);padding:14px 10px 32px;color:#f6ecda;text-align:center;border:1px solid #c9a66d;border-radius:18px;background:radial-gradient(ellipse at top,#393342,transparent 45%),#0a111d;overscroll-behavior:contain}
+#report::backdrop{background:#02070deb}
+#report button,.votes button{font-size:13px;padding:7px 10px}
+#report .close{float:right}
+#report h2{clear:both;font:600 24px serif;letter-spacing:3px}
+#report h3{display:flex;gap:10px;align-items:center;font:600 18px serif;color:#bcc8db}
+#report h3:before,#report h3:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,currentColor,transparent)}
+#report h3.win{color:#ffdb86;text-shadow:0 0 14px #ffa93377}
+.tools{display:flex;position:sticky;top:-14px;background:#141925;z-index:2;padding:8px;gap:8px;overflow:auto;justify-content:safe center}
+.tools button{flex:none}
+.deck{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.deck article{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 1px;border:1px solid #ffffff26;border-radius:9px;font-size:12px}
+.fang{background:linear-gradient(#852d42,#351526)}
+.town{background:linear-gradient(#246782,#122944)}
+.deck .mine{border-color:#ffe191;box-shadow:0 0 9px #ffca6088}
+.deck strong{font-size:15px;color:#ffe8ba}
+.deck .portrait{width:min(15vw,77px);height:min(15vw,77px);border:2px solid #eabe76;margin:4px auto}
+.nickname{width:95%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.memo{display:none;color:#ffc961}
+.notesOn .memo{display:block}
+.move,.event{display:grid;background:linear-gradient(100deg,#402739,#283146);padding:8px;margin:5px 0;border-radius:9px}
+.move{grid-template-columns:1fr 1fr 1fr;align-items:center;color:#ffd485}
+.actor{display:grid;justify-items:center;color:white}
+.votes{display:block;background:#314252;color:#fff;padding:7px;border-radius:9px;font-size:12px;text-align:left;margin:6px 0}
+.votes button.peek{display:block;background:#ffca47;color:#2d2412;padding:4px 7px;margin:4px 0}
+.票{display:grid;grid-template-columns:32px 19px 1fr;align-items:center;background:#536174;border-radius:5px;margin-top:4px;padding:5px;text-align:center}
+.票.chosen{background:#395b50}
+.pool{display:flex;flex-wrap:wrap;gap:4px}
+.coin{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:20px;color:#29221a;background:#fff1c6;font-weight:700}
+.chosen>span:first-child .coin,.chiefVote{background:#c6f478}
+.arrow{color:#b2ef73;font-size:18px}
+.票 small{display:block}
+#judge{width:min(94vw,390px);max-height:90dvh;overflow:auto;border:1px solid #ceaf79;border-radius:16px;background:#102432;color:#f7e9cd;text-align:left}
+#judge::backdrop{background:#040b16bd}
+#judge label{display:flex;align-items:center;justify-content:space-between;margin:15px 0;gap:10px}
+#judge select,#judge input{width:65%;min-width:0;accent-color:#bcdf83}
+#judge select{background:#233d49;color:white;border:1px solid #67828f;padding:9px;border-radius:8px}
+#judge #clip{width:100%;margin-top:12px}
+#judge #clipInfo{overflow-wrap:anywhere;color:#ffdc91}
+.wolfHistory{margin:6px 0;padding:8px;border:1px solid #ab5566;border-radius:8px;background:#481f31;color:#ffdbb1}
+.wolfHistory small{display:block}
+.wolfChoices{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:5px}
+.wolfChoices span{background:#ffffff14;color:#fff;border-radius:4px;padding:3px}
+</style>
+<main><header><span>☾　雾 月 镇</span><span id="room">NO. 12　 /　 私人局</span></header>
+<section id="home">
+<svg viewBox="0 0 200 180" fill="none" stroke="#d6b575"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#ffe3aa"/><stop offset="1" stop-color="#956631"/></linearGradient></defs><circle cx="100" cy="90" r="79" opacity=".4"/><circle cx="100" cy="90" r="69" stroke-dasharray="1 5"/><path d="M123 33A57 57 0 1 0 155 107A50 50 0 0 1 123 33" fill="url(#g)"/><path d="M116 49l4 19 14 4-14 4-4 19-4-19-14-4 14-4Z" fill="#fbe0a8"/><path d="M0 90h33m134 0h33M100 0v20m0 140v20"/></svg>
+<h1>雾月镇</h1><div class="muted">十二人 · 预女猎白混　 /　 双爆吞警徽</div>
+<div class="row"><img id="myPhoto" alt="我的头像" hidden><button id="choose">选择个人头像</button><button id="erase" hidden>移除</button></div><small>头像全桌可见 · 点击自己的头像可查看身份卡</small><input id="nick" maxlength="10" placeholder="你的昵称" aria-label="昵称"><label id="botSettings" hidden>模拟玩家　<select id="botCount" style="background:#211e19;color:#f3d69e;border:1px solid #806335;border-radius:10px;padding:10px;font-size:15px"><option value="0">0 人 · 需 12 位真人</option><option value="1">1 人 · 需 11 位真人</option><option value="2">2 人 · 需 10 位真人</option><option value="3">3 人 · 需 9 位真人</option><option value="4">4 人 · 需 8 位真人</option><option value="5">5 人 · 需 7 位真人</option><option value="6">6 人 · 需 6 位真人</option><option value="7">7 人 · 需 5 位真人</option><option value="8">8 人 · 需 4 位真人</option><option value="9">9 人 · 需 3 位真人</option><option value="10">10 人 · 需 2 位真人</option><option value="11">11 人 · 需 1 位真人</option></select></label><button class="gold" id="create">创建好友房</button>
+<div class="row"><input id="code" maxlength="6" inputmode="numeric" placeholder="六位房号"><button id="join">加入房间</button></div>
+<button id="watch">输入房号后观战</button><button id="resume" hidden>返回上一局</button><button id="demo">单人试玩 · 11 个模拟席位</button>
+<details><summary>本桌约定</summary>四狼、三民、预女猎白各一、混血儿一名。混血儿跟榜样阵营结算，计入民边。狼人可自刀，女巫不可自救，白痴翻牌出局。上警及所有投票（含警徽、放逐、复投）限 15 秒，超时按弃票处理；自爆后次日投票限 10 秒。上警发言期间可随时退水，即时对全场可见。发言结束后留 5 秒退水/自爆窗口，期间可自爆；不操作自动留在警上。投票可自投，警长归票可归两人平票 PK，此时警长票按 1 票计。放逐投票到时才统一公布全部票型。出局后有 10 秒技能等待，猎人可在此期间带人，中毒猎人无法发动；出局玩家仍可听见狼人夜间发言。普通发言 120 秒，警长 150 秒。警长及放逐各限一次 PK。首次竞选自爆后次日保留名单，5 秒退水或自爆后 10 秒投票，第二次吞徽。</details></section>
+<section id="table" hidden><div class="row"><button id="share">复制邀请</button><button id="read">法官播报 · 开</button><button id="back">回首页</button></div>
+<div id="center"><h2 id="phase"></h2><div id="role"></div><div id="pack" hidden></div><div id="turn"><span id="prompt"></span> <b id="clock"></b></div>
+<details hidden id="admin"><summary>♛　房间管理</summary><small>候场移出后空座可加入。对局中移出玩家由模拟玩家接管。</small><div id="members"></div></details><div id="sequence" class="muted"></div><div id="swapbox" class="row"></div><small>点头像标记 · 仅自己可见</small><div id="buttons"></div>
+<details><summary>房间规则</summary>预女猎白混 · 双爆吞徽 · 平票一次 PK<br>上警与所有投票各 15 秒 · 超时弃票 · 自爆次日投票 10 秒<br>警长选序和归票各 15 秒 · 归票可归两人平票<br>每夜 60 秒<br>首夜：混血儿 15 秒 → 狼人/预言家 45 秒 → 女巫 15 秒<br>其后夜晚：狼人/预言家 45 秒 → 女巫 15 秒<br>发言后 5 秒退水/自爆 · 出局 10 秒技能等待</details><details open><summary>本局记录</summary><div id="log"></div></details></div><div id="grid"></div><div id="dock"><div class="row"><button hidden id="explode">自爆</button><button id="audio">开启收听</button><button id="mic" disabled>开麦</button><button hidden id="done">结束发言</button></div><div id="meter" hidden>麦克风输入 <meter id="level" min="0" max="1" value="0"></meter></div><small id="voiceError" role="status"></small><p id="status" class="muted"></p>
+</div></section><dialog id="judge">
+<form method="dialog"><button style="float:right">完成</button></form><h2>法官播报</h2>
+<button id="toggleRead" class="gold">关闭播报</button>
+<button id="toggleMusic">关闭背景音乐</button>
+<label>法官音色<select id="tone"></select></label>
+<label>音量<input type="range" id="loud" min="0" max="1" step=".05" value=".85"></label>
+<label>语速<input type="range" id="speed" min=".6" max="1.6" step=".1" value="1"></label>
+<hr><label>自定义录音<select id="cue"></select></label>
+<small>选择一个阶段再导入音频，每段最多 5 MB。仅存于本浏览器，自定义录音优先于所选音色。发言时另播座位号。</small>
+<input type="file" id="clip" accept="audio/*"><p id="clipInfo" role="status"></p>
+<button id="preview">试听</button> <button id="eraseClip">移除本段</button>
+</dialog><dialog id="report"></dialog><dialog id="marker"><h2 id="subject"></h2><div id="decision"></div><div id="choices"></div><form method="dialog"><button>关闭</button></form></dialog>
+<input hidden type="file" id="upload" accept="image/*"><dialog id="card"><div class="portrait" id="big"></div><h2 id="caption"></h2><button id="changePhoto">更换头像</button><button id="clearPhoto">恢复默认</button><form method="dialog"><button>收起身份卡</button></form></dialog><div id="msg" role="alert"></div></main>
+<script>
+const $=id=>document.getElementById(id),text=(id,v)=>$(id).textContent=v
+let s,auth={},busy=false,offset=0,demo=false,ice=[],timer,reading=true,muted=true,listen=false,stream,epoch=0
+const acked=new Set()
+let ctx,analyser,samples,opening=false,lastOK=0,nextPoll=0,queued
+let saved=JSON.parse(localStorage.moon||'{}')
+let musicOn=localStorage.musicOn!=='0'
+const photos={}
+function welcome(){
+ if(!synth)return
+ sayCue('欢迎来到雾月镇')
+}
+let photo=localStorage.avatar||''
+function preview(){
+ $('myPhoto').hidden=$('erase').hidden=!photo
+ if(photo)$('myPhoto').src=photo
+ else $('myPhoto').removeAttribute('src')
+ text('choose',photo?'更换头像':'选择个人头像')
+}
+function updatePhoto(data){
+ photo=data;try{localStorage.avatar=data}catch{}
+ preview()
+ if(s)send('avatar')
+}
+preview()
+$('choose').onclick=()=>$('upload').click()
+$('changePhoto').onclick=()=>{$('card').close();$('upload').click()}
+$('erase').onclick=()=>updatePhoto('')
+$('clearPhoto').onclick=()=>{$('card').close();updatePhoto('')}
+$('upload').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return
+ e.target.value=''
+ const url=URL.createObjectURL(f)
+ try{
+ const img=new Image();img.src=url;await img.decode()
+ const c=document.createElement('canvas');c.width=c.height=144
+ const size=Math.min(img.naturalWidth,img.naturalHeight)
+ c.getContext('2d').drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,144,144)
+ const data=c.toDataURL('image/jpeg',.82)
+ updatePhoto(data.length<29000?data:c.toDataURL('image/jpeg',.55))
+ }catch{say('图片无法读取，请试试 JPG 或 PNG')}finally{URL.revokeObjectURL(url)}
+}
+$('nick').value=localStorage.nick||''
+$('code').value=new URLSearchParams(location.search).get('room')||''
+$('resume').hidden=!saved.id
+function say(v){text('msg',v);clearTimeout(timer);timer=setTimeout(()=>text('msg',''),3500)}
+async function post(data){
+ const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...auth,listen,reliable:true,ack:[...acked].slice(-120),...data}),signal:AbortSignal.timeout(data.op==='signal'?20000:12000)})
+ const obj=await res.json();if(obj.error)throw Error(obj.error);return obj
+}
+async function send(op,target){
+ if(busy){if(op!=='sync'&&!queued){queued={op,target,rev:s?.rev};say('等待同步后提交')}return}
+ busy=true
+ try{
+ const a=await post({op,target,cached:Object.keys(photos),photo:['create','demo','join','avatar'].includes(op)?photo:undefined,bots:op==='create'?Number($('botCount').value):undefined,rev:s?.rev,name:$('nick').value,code:auth.code||$('code').value})
+ if(a.removed){
+ reset();listen=false;queued=null
+ for(const key of ['moon','moonPlayer'])if(JSON.parse(localStorage.getItem(key)||'{}').id===auth.id)localStorage.removeItem(key)
+ s=null;auth={};alert('你已被房主移出房间');location.replace('/');return
+ }
+ Object.assign(photos,a.photos||{})
+ auth={id:a.id,code:a.code};localStorage.nick=$('nick').value
+ if(!a.demo){if(op==='watch'&&!saved.watch&&saved.code===a.code&&saved.id)localStorage.moonPlayer=JSON.stringify(saved);localStorage.moon=JSON.stringify({...auth,watch:a.s.watch})}
+ lastOK=Date.now();nextPoll=lastOK+(a.s.phase==='候场'&&!listen?2800:listen&&a.s.channel?350:1250); const change=s?.rev!==a.s.rev
+ const entering=!document.body.classList.contains('play')||op==='resume'
+ const stageKey=s&&[s.round,s.day,s.phase,s.speaker].join('/')
+ if(change){if(s&&s.round!==a.s.round){$('report').close();$('card').close();$('judge').close();stopCue();shown=false}markMode=false;reset();acked.clear();if($('marker').open)$('marker').close()}
+ s=a.s;if(!s.order){s.order=[];s.listeners=[];s.count=s.seats.length;s.owner=s.me===0;s.swap=null;s.audience=0;s.legacy=true}demo=a.demo;ice=a.ice;offset=a.now-Date.now()
+ document.body.classList.add('play');document.body.classList.toggle('night',['夜晚','混血儿行动','用药'].includes(s.phase));$('home').hidden=true;$('table').hidden=false
+ const nextKey=[s.round,s.day,s.phase,s.speaker].join('/')
+ if(entering&&reading)welcome()
+ else if(reading&&stageKey!==nextKey)speak()
+ render()
+ for(const packet of a.signals)if(!acked.has(packet.key)){acked.add(packet.key);receive(packet).catch(()=>{acked.delete(packet.key);say('正在重试语音连接')})}
+ publish()
+ }catch(e){say(e.message);if(op==='sync'&&Date.now()-lastOK>15000){reset();text('voiceError','连接超时，麦克风已关闭，请在网络恢复后重新开麦')};if(!s)auth={}}
+ finally{busy=false;const q=queued;queued=null;if(q&&q.rev===s?.rev&&s)send(q.op,q.target)}
+}
+for(const op of ['create','join','demo','watch'])$(op).onclick=()=>{
+ const code=$('code').value
+ if(op==='join'){const player=JSON.parse(localStorage.moonPlayer||'{}');if(saved.code===code&&!saved.watch)auth=saved;else if(player.code===code)auth=player;else if(saved.code===code)auth=saved}
+ send(op)
+}
+$('resume').onclick=()=>{auth=saved;send('sync')}
+$('back').onclick=()=>{if(confirm('返回首页会断开语音，座位仍保留。'))location.href='/'}
+$('share').onclick=async()=>{let origin=location.origin
+ if(['127.0.0.1','localhost'].includes(location.hostname)){
+ if(location.port!=='8792')return say('请发送公网入口和房号，本机地址仅自己可用')
+ try{
+ const res=await fetch('http://127.0.0.1:8793/current',{cache:'no-store'})
+ const host=await res.text()
+ if(!/^[a-z0-9]+[.]app[.]lhr[.]life$/.test(host))throw Error()
+ origin='https://'+host
+ }catch{return say('请用 CopyInvite.cmd 复制最新公网入口，再发房号')}
+ }
+ const url=origin+'/?room='+auth.code;try{await navigator.clipboard.writeText(url);say('邀请链接已复制')}catch{prompt('复制邀请',url)}}
+function titlePhase(){return s.day===1?({'混血儿行动':'混血儿睁眼 0-15 秒','夜晚':'狼人、预言家睁眼 0-45 秒','用药':'女巫睁眼 45-60 秒'})[s.phase]||s.phase:s.phase}
+function announce(){return (s.day?'第'+s.day+'天，':'')+titlePhase()+(s.speaker>=0?'，请'+(s.speaker+1)+'号发言':'')+(s.winner||'')}
+const judgeKeys=['候场','混血儿行动','狼人行动','用药','上警','竞选发言','退水','退水与自爆','警长投票','警长 PK 发言','警长复投','首夜遗言','警长选序','讨论','警长归票','投票','放逐 PK 发言','放逐复投','技能等待','警徽移交','结束','好人阵营获胜','狼人阵营获胜','天黑','天亮',...Array.from({length:12},(_,i)=>(i+1)+'号'),'预言家行动']
+for(const k of judgeKeys)$('cue').add(new Option(k,k))
+const synth=window.speechSynthesis
+let narration=0,playingCue,dbReady
+function voiceOptions(){
+ $('tone').replaceChildren(new Option('雾月镇 · 原声','moon-ai'),new Option('设备默认中文',''))
+ for(const v of synth?.getVoices()||[])$('tone').add(new Option(v.name+' · '+v.lang,v.voiceURI))
+ $('tone').value=localStorage.judgeTone??'moon-ai'
+ if($('tone').selectedIndex<0)$('tone').selectedIndex=1
+}
+voiceOptions();synth?.addEventListener('voiceschanged',voiceOptions)
+$('tone').onchange=()=>localStorage.judgeTone=$('tone').value
+for(const k of ['loud','speed']){
+ if(localStorage['judge.'+k])$(k).value=localStorage['judge.'+k]
+ $(k).oninput=()=>localStorage['judge.'+k]=$(k).value
+}
+async function clipStore(action,key,file){
+ dbReady??=new Promise((resolve,reject)=>{
+ const req=indexedDB.open('moon-judge',1)
+ req.onupgradeneeded=()=>req.result.createObjectStore('clips')
+ req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
+ })
+ const db=await dbReady
+ return new Promise((resolve,reject)=>{
+ const tx=db.transaction('clips',action==='get'?'readonly':'readwrite')
+ const store=tx.objectStore('clips')
+ const req=action==='put'?store.put(file,key):store[action](key)
+ tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error)
+ })
+}
+function stopCue(){
+ narration++;synth?.cancel()
+ if(playingCue){playingCue.pause();if(playingCue.src.startsWith('blob:'))URL.revokeObjectURL(playingCue.src);playingCue=null}
+}
+function recoverVoice(){
+ say('浏览器限制自动播报，点一下页面恢复')
+ document.addEventListener('click',()=>{if(s&&reading)speak()},{once:true})
+}
+function sayCue(line){
+ if(!line)return
+ if(!synth)return say('设备不支持系统播报，可导入录音')
+ const u=new SpeechSynthesisUtterance(line)
+ u.onerror=e=>{if(e.error==='not-allowed'&&reading)recoverVoice()}
+ u.lang='zh-CN';u.voice=synth.getVoices().find(v=>v.voiceURI===$('tone').value)||null
+ u.rate=+$('speed').value;u.volume=+$('loud').value;synth.speak(u)
+}
+let previousCall='',nightId='',privateKey=''
+const soundPath=id=>'/judge/'+id+'.mp3?jm2'
+const music=new Audio(soundPath(43))
+music.loop=true
+function syncMusic(){
+ music.volume=Number($('loud').value)*.16
+ if(!nightId||!reading||!musicOn){music.pause();return}
+ if(music.paused)music.play().catch(()=>{})
+}
+$('loud').addEventListener('input',syncMusic)
+document.addEventListener('click',()=>{if(nightId&&reading&&music.paused)syncMusic()})
+window.addEventListener('pagehide',()=>music.pause())
+window.addEventListener('pageshow',syncMusic)
+function nightCue(state){
+ if(!state.alive||state.watch)return ''
+ const role=state.role
+ if(state.phase==='混血儿行动'&&role==='混血儿')return state.phase
+ if(state.phase==='夜晚'&&['狼人','预言家'].includes(role))return role+'行动'
+ if(state.phase==='用药'&&role==='女巫')return '用药'
+ return ''
+}
+async function speak(key=s.phase,preview=false){
+ stopCue()
+ const token=narration,paths=[],ai=$('tone').value==='moon-ai'
+ let line=preview?key:announce()
+ if(!preview){
+ const night=['混血儿行动','夜晚','用药'].includes(key)
+ const id=night?JSON.stringify([auth.code,s.round,s.day]):''
+ const prefix=[]
+ if(night&&nightId!==id){
+ prefix.push([s.day===1?38:23,'天黑请闭眼'])
+ music.currentTime=0
+ }else if(night&&privateKey&&privateKey!==nightCue(s))prefix.push([42,'请闭眼'])
+ if(!night&&nightId&&!['上警','退水与自爆','结束','候场'].includes(key))prefix.push([24,'天亮了，请查看昨夜的结果'])
+ nightId=id;privateKey=night?nightCue(s):'';syncMusic()
+ if(night){key=privateKey;line=key?({狼人行动:'请狼人睁眼，选择目标',预言家行动:'请预言家睁眼，进行查验',混血儿行动:'请混血儿睁眼，选择榜样',用药:'请女巫睁眼，决定是否用药'})[key]:''}
+ for(const [num,msg] of prefix){if(ai)paths.push(soundPath(num));else sayCue(msg)}
+ if(!key&&!paths.length)return
+ }
+ const file=key&&await clipStore('get',key).catch(()=>null)
+ if(token!==narration)return
+ const number=!preview&&s.speaker>=0?s.speaker+1:0
+ const call=auth.code+'.'+s.round+'.'+s.day+'.'+key
+ const repeat=number&&call===previousCall
+ if(!preview)previousCall=call
+ if(file)paths.push(URL.createObjectURL(file))
+ else if(ai&&!repeat){
+ const id=!preview&&s.winner?(s.winner==='好人'?21:22):!preview&&s.day>1?({狼人行动:39,预言家行动:40,用药:41}[key]??judgeKeys.indexOf(key)):judgeKeys.indexOf(key)
+ if(id>=0)paths.push(soundPath(id))
+ }
+ if(ai&&number)paths.push(soundPath(24+number))
+ if(!paths.length)return sayCue(line)
+ const a=playingCue=new Audio()
+ a.volume=+$('loud').value
+ function next(){
+ if(token!==narration)return
+ if(a.src.startsWith('blob:'))URL.revokeObjectURL(a.src)
+ if(!paths.length){
+ if(!ai&&number)sayCue('请'+number+'号发言')
+ else if(file&&!preview&&s.winner)sayCue(s.winner+'阵营获胜')
+ return
+ }
+ a.src=paths.shift();a.playbackRate=+$('speed').value
+ a.play().catch(err=>{
+ if(token!==narration)return
+ if(err.name==='NotAllowedError')return recoverVoice()
+ text('clipInfo','录音播放失败，已切换系统语音');sayCue(line)
+ })
+ }
+ a.onended=next;next()
+}
+async function clipInfo(){
+ const key=$('cue').value
+ try{
+ const file=await clipStore('get',key)
+ if(key!==$('cue').value)return
+ text('clipInfo',file?.name||'使用所选音色');$('eraseClip').disabled=!file
+ }catch{text('clipInfo','浏览器无法保存录音')}
+}
+$('read').onclick=()=>{$('cue').value=s.phase;clipInfo();$('judge').showModal()}
+$('toggleRead').onclick=()=>{
+ reading=!reading;text('read','法官播报 · '+(reading?'开':'关'));text('toggleRead',reading?'关闭播报':'开启播报')
+ if(reading)speak();else {stopCue();nightId=privateKey='';syncMusic()}
+}
+text('toggleMusic',musicOn?'关闭背景音乐':'开启背景音乐')
+$('toggleMusic').onclick=()=>{
+ musicOn=!musicOn;localStorage.musicOn=musicOn?'1':'0'
+ text('toggleMusic',musicOn?'关闭背景音乐':'开启背景音乐');syncMusic()
+}
+$('cue').onchange=clipInfo
+$('preview').onclick=()=>speak($('cue').value,true)
+$('eraseClip').onclick=async()=>{stopCue();await clipStore('delete',$('cue').value);clipInfo()}
+$('clip').onchange=async e=>{
+ const file=e.target.files[0],key=$('cue').value;e.target.value=''
+ if(!file)return
+ if(file.size>5242880||!file.type.startsWith('audio/'))return text('clipInfo','请选择 5 MB 内的音频')
+ try{await clipStore('put',key,file);clipInfo()}catch{text('clipInfo','保存失败，请检查存储空间')}
+}
+
+let knifeSeq=0,markMode=false
+async function chooseKnife(target){
+ const rev=s.rev,seq=knifeSeq=Math.max(knifeSeq+1,Date.now())
+ text('prompt','正在选择 '+(target+1)+' 号…')
+ try{
+ await post({op:'pick',quick:true,target,rev,seq})
+ if(s.rev===rev&&seq===knifeSeq){
+ text('prompt','已选 '+(target+1)+'号 · 倒计时结束前可改刀')
+ nextPoll=0;send('sync')
+ }
+ }catch(e){if(seq===knifeSeq&&s.rev===rev){say(e.message);last='';render()}}
+}
+function pick(t,label){
+ if(s.phase==='夜晚'&&s.role==='狼人')return chooseKnife(t)
+ if(['上警','退水','退水与自爆'].includes(s.phase)||confirm('确认'+label+'？'))send('pick',t)
+}
+function add(label,fn,style='gold'){
+ let b=document.createElement('button');b.textContent=label;b.className=style;b.onclick=fn;$('buttons').append(b)
+}
+let last='',markKey='',marks={}
+const labels=['','狼人','预言家','女巫','猎人','白痴','混血儿','村民','好人','疑似狼','神职','金水','银水','查杀','第一警徽流','第二警徽流']
+const badgeText={'狼人':'狼','预言家':'预','女巫':'女','猎人':'猎','白痴':'白','混血儿':'混','村民':'民','好人':'好人','疑似狼':'疑狼','神职':'神','第一警徽流':'警1','第二警徽流':'警2','金水':'金水','银水':'银水','查杀':'查杀'}
+const colors={'金水':'#ffe287','银水':'#d9eaff','查杀':'#ff726e','狼人':'#ff8787','预言家':'#7bd4ff','女巫':'#d7a1ff','猎人':'#ffad62','白痴':'#ff98ce','混血儿':'#60e6d9','村民':'#b6eb84','好人':'#adf8a4','疑似狼':'#ff9d95','神职':'#96afff','第一警徽流':'#ffe170','第二警徽流':'#ffc066'}
+function markSeat(i,action,label){
+ const rev=s.rev
+ text('subject',(i+1)+'号 · '+s.seats[i].name)
+ $('decision').replaceChildren();$('choices').replaceChildren()
+ if(action){
+ const b=document.createElement('button');b.className='gold';b.textContent=label
+ b.onclick=()=>{$('marker').close();if(s.rev===rev)action();else say('阶段已变更，请重新选择')}
+ $('decision').append(b)
+ }
+ for(const v of labels){
+ const b=document.createElement('button');b.textContent=v||'清除标记'
+ b.style.color=colors[v]||'white'
+ if(marks[i]===v)b.style.borderColor=colors[v]
+ b.onclick=()=>{
+ if(v)marks[i]=v;else if(s.seats[i].pack)marks[i]='';else delete marks[i]
+ if(!demo)try{localStorage.setItem(markKey,JSON.stringify(marks))}catch{say('仅本页有效')}
+ $('marker').close();last='';render()
+ }
+ $('choices').append(b)
+ }
+ $('marker').showModal()
+}
+function setPortrait(el,role){
+ const coords={'狼人':[3,81,278],'预言家':[1,113,158],'女巫':[1,218,158],'猎人':[1,533,158],'白痴':[1,638,158],'混血儿':[3,501,164],'村民':[1,323,272]}
+ const [sheet,x,y]=coords[role]||[0,0,0]
+ el.className='portrait'+(sheet?' sheet'+sheet:'')
+ const [w,h]=sheet===1?[710,351]:[664,350]
+ el.style.backgroundSize=sheet?(w*100/68)+'% '+(h*100/68)+'%':'400% 200%'
+ el.style.backgroundPosition=sheet?((x-34)*100/(w-68))+'% '+((y-34)*100/(h-68))+'%':'100% 100%'
+}
+function seerResults(state){
+ const out={}
+ if(state.role==='预言家'&&!state.watch){
+ for(const hit of state.note.matchAll(/(\d+)号(狼人|好人)/g))out[hit[1]]=hit[2]
+ }
+ return out
+}
+function el(parent,tag,cls,value){
+ const node=document.createElement(tag)
+ node.className=cls
+ if(value!=null)node.textContent=value
+ parent.append(node)
+ return node
+}
+function voteCard(parent,p,details=false){
+ const card=el(parent,'section','votes')
+ const result=p.target>=0?p.target+1+'号'+(p.election?'当选':'出局'):p.ties.length>1&&p.first?'平票 PK':p.election?'警长空缺':'无人放逐'
+ el(card,'b','',p.title+' · '+result)
+ if(!details)el(card,'button','peek','查看详情').onclick=()=>{
+ const box=$('report');box.replaceChildren()
+ el(box,'button','close','关闭').onclick=()=>box.close()
+ voteCard(box,p,true);box.showModal()
+ }
+ const groups=new Map()
+ for(const [from,to,w] of p.votes){
+ if(!groups.has(to))groups.set(to,{score:0,list:[]})
+ const g=groups.get(to);g.list.push([from,w]);g.score+=w
+ }
+ for(const [to,g] of [...groups].sort(([a,x],[b,y])=>a<0?1:b<0?-1:y.score-x.score||a-b)){
+ const row=el(card,'section','票'+(to>=0&&to===p.target?' chosen':''))
+ const goal=el(row,'span','')
+ el(goal,'b','coin',to<0?'弃票':to+1)
+ if(details)el(goal,'small','',g.score+'票')
+ el(row,'b','arrow','←')
+ const pool=el(row,'span','pool')
+ for(const [i,w] of g.list)el(pool,'span','coin'+(w>1?' chiefVote':''),i+1+(w>1?'★':''))
+ }
+ if(!p.votes.length)el(card,'p','','无可投票玩家')
+ if(details||p.votes.some(v=>v[2]>1))el(card,'small','','左侧为得票人 · ★ 警长票计 1.5 票')
+}
+function portrait(parent,i){
+ const a=s.seats[i],face=el(parent,'i','')
+ setPortrait(face,a.identity)
+ return face
+}
+function showResults(){
+ const box=$('report');box.replaceChildren()
+ el(box,'button','close','回到房间').onclick=()=>box.close()
+ el(box,'small','',demo?'雾月镇 · 模拟局':'雾月镇 · '+auth.code)
+ el(box,'h2','',s.watch?'本局结算':'你'+(s.result==='胜利'?'赢了':'落败了'))
+ const actions=el(box,'nav','tools')
+ if(s.owner)el(actions,'button','gold','再来一局').onclick=()=>send('again')
+ el(actions,'button','gold','查看复盘').onclick=()=>review(1)
+ el(actions,'button','','我的标记').onclick=()=>box.classList.toggle('notesOn')
+ for(const camp of [s.winner,s.winner==='好人'?'狼人':'好人']){
+ el(box,'h3',camp===s.winner?'win':'',camp+'阵营  ·  '+(camp===s.winner?'胜利':'失败'))
+ const grid=el(box,'section','deck')
+ s.seats.forEach((a,i)=>{
+ if(a.camp!==camp)return
+ const c=el(grid,'article',(camp==='狼人'?'fang':'town')+(i===s.me?' mine':''))
+ el(c,'b','',a.n+'号'+(i===s.me?' · 你':''))
+ portrait(c,i)
+ el(c,'strong','',a.identity==='村民'?'平民':a.identity)
+ el(c,'span','nickname',a.name)
+ el(c,'small','',a.cause||'存活')
+ el(c,'span','memo',marks[i]||'未标记')
+ })
+ }
+ const model=s.review.find(e=>e.action==='选择榜样')
+ if(model)el(box,'p','',model.from+1+'号混血儿 · 榜样为 '+(model.to+1)+' 号')
+ if(!box.open)box.showModal()
+ box.scrollTop=0
+}
+function review(day){
+ const box=$('report');box.replaceChildren()
+ el(box,'button','close','返回结算').onclick=showResults
+ el(box,'h2','','游戏复盘')
+ const tabs=el(box,'nav','tools')
+ for(let n=1;n<=s.day;n++){
+ const tab=el(tabs,'button',n===day?'gold':'','第'+n+'天')
+ tab.onclick=()=>review(n)
+ if(n===day)tabs.scrollLeft=tab.offsetLeft-tabs.offsetLeft-80
+ }
+ function player(row,i){
+ const cell=el(row,'span','actor')
+ if(!Number.isInteger(i)||i<0)return el(cell,'b','','—')
+ portrait(cell,i)
+ el(cell,'small','',i+1+' · '+s.seats[i].identity)
+ }
+ for(const night of [true,false]){
+ el(box,'h3','win','第 '+day+(night?' 夜':' 天'))
+ for(const e of s.review.filter(x=>x.day===day&&x.night===night)){
+ if(e.poll){voteCard(box,e.poll,true);continue}
+ if(e.from==null&&!(e.to>=0)&&!e.picks){el(box,'p','event',e.action);continue}
+ const row=el(box,'section','move')
+ if(e.picks)el(row,'b','','狼队');else player(row,e.from)
+ el(row,'b','',e.action+(e.to>=0?' →':''))
+ player(row,e.to)
+ if(e.picks)el(box,'p','event',e.picks.map(([a,b])=>a+1+' → '+(b<0?'弃':b+1)).join('　'))
+ }
+ }
+ box.scrollTop=0
+}
+
+function render(){
+ const scope='moon.notes.'+auth.code+'.'+auth.id+'.'+(s.round||1)
+ if(scope!==markKey){
+ markKey=scope;marks={}
+ if(!demo)try{marks=JSON.parse(localStorage.getItem(scope)||'{}')||{}}catch{}
+ }
+ const key=JSON.stringify(s)
+ if(last===key)return
+ last=key
+ text('room',demo?'模拟局': '房间 '+auth.code)
+ $('share').disabled=demo
+ text('phase',(s.day?'第 '+s.day+' 天 · ':'')+titlePhase())
+ $('role').style.color=$('caption').style.color=colors[s.role]||'#ffdfac'
+ text('role',(s.owner?'♛ 房主 · ':'')+(s.watch?'观战中 · 仅接收公开信息':(s.me+1)+' 号　'+s.role+'　'+(s.alive?'':'已出局 ')+s.note))
+ const pack=s.seats.filter(a=>a?.pack).map(a=>a.n+'号'+(a.dead?'（出局）':''))
+ $('pack').hidden=!pack.length
+ text('pack','狼队友 · '+pack.join('、')+(s.channel==='狼队'?'　｜　仅存活狼人可听见狼队语音':''))
+ text('prompt',s.winner?s.winner+'阵营获胜'+(s.watch?'':' · 你已'+s.result):s.speaker>=0?(s.speaker+1)+' 号发言':s.task?.prompt||(s.phase==='退水'?(s.seats[s.me]?.hand==='down'?'已退水':'等待退水结束'):s.phase==='退水与自爆'?'退水或自爆，倒计时后直接投票':s.phase==='候场'?'已入座 '+s.count+' / 12':'等待其他玩家行动'))
+ const lobby=s.phase==='候场'
+ const order=s.order.length?s.direction+' · '+s.order.map(i=>i+1).join(' → '):lobby?(s.pending?'换座申请已发送，等待对方同意':s.watch?'点空位入座':'点空位换座，点其他玩家申请互换'):''
+ text('sequence',(s.bots?'模拟 '+s.bots+' 人　':'')+'观战 '+s.audience+' 人　'+order)
+ $('admin').hidden=!s.manage
+ $('members').replaceChildren()
+ for(const m of s.manage||[]){
+ const row=document.createElement('div'),label=document.createElement('span')
+ label.textContent=(m.j<12?(m.j+1)+'号':'观众')+' · '+m.name
+ row.append(label)
+ function action(op,title,msg){
+ const button=document.createElement('button');button.textContent=title
+ if(op==='kick')button.className='red'
+ button.onclick=()=>{if(confirm(label.textContent+'\n'+msg))send(op,m.j)}
+ row.append(button)
+ }
+ if(m.canGive)action('transfer','转交房主','确定转交？你将失去房主管理权限。')
+ if(m.canKick)action('kick','踢出',m.j<12&&!lobby?'确定踢出？模拟玩家将接管此座位，无法撤销。':'确定将该成员移出房间？')
+ $('members').append(row)
+ }
+ $('swapbox').replaceChildren()
+ if(s.swap!==null){
+ for(const [label,op] of [[(s.swap+1)+'号想换座 · 同意','accept'],['拒绝','decline']]){
+ const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>send(op,s.swap);$('swapbox').append(btn)
+ }}
+ const knifeTurn=s.phase==='夜晚'&&s.role==='狼人'&&s.alive
+ const results=seerResults(s)
+ $('grid').replaceChildren();$('buttons').replaceChildren()
+ if(knifeTurn)add(markMode?'返回选刀':'标记身份',()=>{markMode=!markMode;last='';render()})
+ if(knifeTurn&&markMode)text('prompt','标记模式 · 点其他玩家头像标记')
+ for(let i=0;i<12;i++){
+ const a=s.seats[i],ok=s.task?.targets.includes(i),b=document.createElement('button')
+ b.className='seat'+(a?.dead?' dead':'')+(s.speaker===i?' active':'')+(ok?' pick':'')
+ for(const [tag,val] of [['b',String(i+1).padStart(2,'0')],['span',a?a.name:'待入座'],['small',a?[(a.dead?'出局':a.online?'':'离线'),a.tag].join(' '):'']]){
+ let el=document.createElement(tag);el.textContent=val;b.append(el)}
+ if(a&&i===s.me){
+ b.classList.add('own')
+ const face=document.createElement('i')
+ setPortrait(face,s.role)
+ b.append(face);b.querySelector('small').textContent=(a.dead?'出局 · ':'')+s.role+(a.tag.includes('警长')?' · 警长':'')
+ b.title='查看我的身份卡'
+ b.onclick=()=>{setPortrait($('big'),s.role);text('caption',(i+1)+'号 · '+s.role);$('card').showModal()}
+ }
+ if(a&&results[a.n]){
+ const badge=document.createElement('i')
+ badge.className='verified'+(results[a.n]==='狼人'?' evil':'')
+ badge.textContent=results[a.n];badge.title='预言家查验 · '+results[a.n]
+ b.append(badge)
+ }
+ if(a?.knives?.length){
+ const tag=document.createElement('i');tag.className='knives';tag.textContent='刀 '+a.knives.join('、');b.append(tag)
+ }
+ if(a?.hand){
+ const icon=document.createElement('i')
+ icon.className='hand '+a.hand;icon.textContent='✋'
+ icon.title=a.hand==='up'?'举手上警':'放手退水'
+ icon.setAttribute('aria-hidden','true');b.append(icon)
+ }
+ if(a?.dead&&a.cause){
+ const mark=document.createElement('i')
+ const exile=a.cause==='放逐'
+ mark.className='outmark'+(exile?' exile':'')
+ mark.textContent=exile?'⛓':'✕'
+ mark.title=a.cause+(exile?' · 放逐出局':' · 出局')
+ b.append(mark)
+ }
+ if(!s.legacy&&lobby&&i!==s.me&&(!s.watch||!a)){
+ b.title=a?'申请互换':'入座'
+ b.onclick=()=>{if(!a||a.bot||confirm('向 '+(i+1)+' 号申请换座？'))send('seat',i)}
+ }
+ if(ok&&i===s.me&&!markMode)add('自刀 · '+(i+1)+'号',()=>pick(i,'将自己选为今晚刀口'),'red')
+ if(ok&&i!==s.me)b.onclick=()=>pick(i,(s.phase==='用药'?'毒杀':'选择')+(i+1)+'号')
+ const slot=document.createElement('div')
+ slot.className='slot';slot.append(b)
+ const visible=i===s.me?s.role:(s.winner?['狼人','预言家','女巫','猎人','白痴','混血儿','村民'].find(v=>a?.tag.includes(v)):null)||marks[i]
+ if(i!==s.me){
+ const face=document.createElement('i')
+ if(s.winner&&visible&&['狼人','预言家','女巫','猎人','白痴','混血儿','村民'].includes(visible))setPortrait(face,visible)
+ else {face.className='portrait unknown';face.dataset.symbol=a?'✦':'＋'}
+ b.prepend(face)
+ if(a){
+ const act=knifeTurn?null:b.onclick
+ b.onclick=()=>markSeat(i,act,lobby?'申请换座':(s.phase==='用药'?'使用毒药':s.phase==='夜晚'&&s.role==='预言家'?'查验':s.phase==='夜晚'?'选择刀口':s.phase==='警长归票'?'归票给此人':s.phase.includes('投')?'投票给此人':'选择此人')+' · '+(i+1)+'号')
+ if(marks[i]&&!s.winner)b.querySelector('small').textContent=[a.dead?'出局':'',marks[i],a.tag.includes('警长')?'警长':''].filter(Boolean).join(' ')
+ }
+ }else b.prepend(b.querySelector('.portrait'))
+ if(a?.pack){
+ b.classList.add('pack')
+ b.querySelector('small').textContent=a.dead?'狼队友 · 出局':'狼队友'
+ if(!a.pic)setPortrait(b.querySelector('.portrait'),'狼人')
+ }
+ if(a?.pic&&photos[a.pic]){
+ const face=b.querySelector('.portrait')
+ face.className='portrait custom'
+ face.style.backgroundImage='url("'+photos[a.pic]+'")'
+ face.style.backgroundSize='cover';face.style.backgroundPosition='center'
+ }
+ const role=visible||(a?.pack?'狼人':null)
+ if(a){
+ const badge=i===s.me?'你':marks[i]===''?null:badgeText[role]
+ if((i===s.me&&badgeText[s.role])||(a.pack&&marks[i]===undefined)){
+ const bar=document.createElement('strong')
+ bar.className='identity'
+ bar.textContent=role==='村民'?'平民':role
+ bar.style.background=({村民:'#a4f577',狼人:'#ab0e35',预言家:'#196d9b',女巫:'#a35025',猎人:'#a57300',白痴:'#ba448b',混血儿:'#087568'})[role]
+ if(role==='村民')bar.style.color='#15391d'
+ b.append(bar)
+ }
+ if(badge){
+ const chip=document.createElement('i')
+ chip.className='chip';chip.textContent=badge;chip.title=i===s.me?'你':role
+ chip.style.background=({狼人:'#a21a38',疑似狼:'#ab4556',查杀:'#961831',女巫:'#8043a4',猎人:'#b45d19',白痴:'#b64380',混血儿:'#007970',村民:'#387348',第一警徽流:'#00745d',第二警徽流:'#00745d',好人:'#977119',神职:'#977119',金水:'#a67809',银水:'#627590'})[role]||'#216490'
+ if(i===s.me)chip.style.background='#649c17'
+ b.append(chip)
+ }
+ const cap=b.querySelector('small')
+ const flags=[a.dead?'出局':!a.online?'离线':'',a.pack?'狼队友':'',a.tag.includes('警长')?'警长':'',a.tag.includes('房主')?'房主':'',a.tag.includes('不上警')?'不上警':''].filter(Boolean)
+ cap.textContent=flags.join(' ')
+ if(a.pack&&a.dead)cap.textContent='狼队友·出局'
+ }
+ b.style.setProperty('--tone',colors[role]||'#ffdd9a')
+
+ if(knifeTurn&&ok&&!markMode){
+ b.title='选择 '+(i+1)+' 号为刀口'
+ b.onclick=()=>chooseKnife(i)
+ }
+ $('grid').append(slot)
+ }
+ for(const b of s.task?.buttons||[])add(b.label,()=>pick(b.value,b.label))
+ if(s.canWithdraw&&s.phase==='竞选发言')add('退水',()=>send('withdraw'),'red')
+ if(s.owner&&lobby&&s.count===12)add('发牌开局',()=>send('start'))
+
+ $('done').hidden=s.speaker!==s.me
+ $('explode').hidden=!s.blast
+ const rev=s.rev
+ $('done').onclick=()=>{if(s.rev===rev&&s.me===s.speaker)send('advance')}
+ $('explode').onclick=()=>{if(s.rev===rev&&s.blast&&confirm('自爆将立即出局，确认？'))send('blast')}
+ if(s.winner){
+ add('查看结算',showResults)
+ if(s.owner)add('再来一局',()=>send('again'))
+ if(!shown){shown=true;if($('report').open)$('report').close();showResults()}
+ }else shown=false
+ $('log').replaceChildren()
+ const polls=new Map((s.ballots||[]).map(p=>[p.at,p]))
+ const nights=new Map()
+ for(const night of s.wolfHistory||[]){
+ if(!nights.has(night.at))nights.set(night.at,[])
+ nights.get(night.at).unshift(night)
+ }
+ for(let i=s.log.length;i>=0;i--){
+ if(i<s.log.length){if(polls.has(i))voteCard($('log'),polls.get(i));else el($('log'),'div','',s.log[i])}
+ for(const n of nights.get(i)||[]){
+ const card=el($('log'),'section','wolfHistory')
+ el(card,'strong','','第 '+n.day+' 夜 · '+(n.to<0?'空刀':'刀口 '+(n.to+1)+' 号'))
+ el(card,'small','','仅狼队可见 · 最终选择')
+ const choices=el(card,'section','wolfChoices')
+ for(const [from,to] of n.picks)el(choices,'span','',from+1+' → '+(to<0?'未选':to+1))
+ }
+
+ }
+}
+let shown=false
+setInterval(()=>{if(s&&!busy&&Date.now()>=nextPoll)send('sync')},200)
+setInterval(()=>{if(!s)return
+ if(stream&&s.until&&Date.now()+offset>=s.until)silent()
+ text('clock',s.until?Math.max(0,Math.ceil((s.until-Date.now()-offset)/1000))+' 秒':'')
+ $('audio').disabled=demo;$('mic').disabled=demo||!s.mic||opening
+ $('mic').classList.toggle('live',!!stream);text('audio',listen?'停止收听':'开启收听');text('mic',opening?'等待授权…':stream?'关闭麦克风':'开麦')
+ $('meter').hidden=!stream
+ if(stream&&analyser){analyser.getByteTimeDomainData(samples);$('level').value=Math.min(1,Math.max(...samples.map(x=>Math.abs(x-128)))/32)}
+ const linked=[...outgoing.values()].filter(x=>x.pc.connectionState==='connected').length
+ const playing=[...incoming.values()].filter(x=>x.pc.connectionState==='connected'&&x.audio&&!x.audio.paused).length
+ text('status',demo?'演示席位自动行动 · 不连接语音':(s.channel||'当前静音')+'　·　'+(listen?'收听中 '+playing+' 路':'未收听')+(stream?(outgoing.size?' · 已连 '+linked+'/'+outgoing.size+' 位听众':' · 暂无其他人收听'):''))
+},200)
+
+const incoming=new Map(),outgoing=new Map()
+function drop(m,i){
+ const x=m.get(i);if(!x)return
+ m.delete(i);x.pc.close()
+ if(x.audio){x.audio.srcObject=null;x.audio.remove()}
+}
+function silent(){epoch++;opening=false;analyser=null;ctx?.close().catch(()=>{});ctx=null;stream?.getTracks().forEach(t=>t.stop());stream=null;for(const x of outgoing.values())x.sender?.replaceTrack(null).catch(()=>{})}
+const pendingICE=new Map()
+function reset(){silent();pendingICE.clear();for(const i of outgoing.keys())drop(outgoing,i);for(const i of incoming.keys())drop(incoming,i)}
+function pair(m,i,key){
+ drop(m,i)
+ const pc=new RTCPeerConnection({iceServers:ice}),x={pc,key}
+ m.set(i,x)
+ pc.onconnectionstatechange=()=>{
+ if(m.get(i)===x&&['failed','closed','disconnected'].includes(pc.connectionState)){
+ if(pc.connectionState==='disconnected'){setTimeout(()=>{if(m.get(i)===x&&pc.connectionState==='disconnected')drop(m,i)},5000);return}
+ const bad=pc.connectionState==='failed';drop(m,i);if(bad)text('voiceError','语音直连失败，请换网络重试，可能需要 TURN 中转')
+ }}
+ return x
+}
+async function negotiate(m,i,x){
+ const pc=x.pc,rev=s.rev
+ try{
+
+ pc.onicecandidate=({candidate})=>{
+ if(candidate&&m.get(i)===x&&rev===s.rev)post({op:'signal',rev,to:i,desc:{type:'ice',offer:m===outgoing,session:x.key,candidate}}).catch(()=>{})
+ }
+ await pc.setLocalDescription(m===outgoing?await pc.createOffer():await pc.createAnswer())
+ if(m.get(i)!==x||s.rev!==rev)return
+ await post({op:'signal',rev,to:i,key:x.key,desc:pc.localDescription})
+ setTimeout(()=>{if(m.get(i)===x&&pc.connectionState!=='connected')drop(m,i)},35000)
+ }catch{if(m.get(i)===x)drop(m,i)}
+}
+function publish(){
+ if(!listen||!s.mic||demo||!window.RTCPeerConnection||!isSecureContext)return
+ s.seats.concat(s.listeners).forEach((a,i)=>{
+ if(!a?.peer){const prev=outgoing.get(i);if(!prev)return;prev.missing||=Date.now();if(!a||a.online||Date.now()-prev.missing>12000)drop(outgoing,i);return}
+ if(outgoing.has(i)){
+ const x=outgoing.get(i);x.missing=0
+ if(stream&&x.sender.track!==stream.getAudioTracks()[0])x.sender.replaceTrack(stream.getAudioTracks()[0]).catch(()=>{if(outgoing.get(i)===x)drop(outgoing,i)})
+ }
+ if(i===s.me||outgoing.has(i))return
+ const x=pair(outgoing,i,crypto.randomUUID())
+ x.sender=x.pc.addTransceiver(stream?stream.getAudioTracks()[0]:'audio',{direction:'sendonly'}).sender
+ negotiate(outgoing,i,x)
+ })
+}
+async function remote(x,desc,i){
+ await x.pc.setRemoteDescription(desc)
+ const id=i+':'+x.key
+ for(const c of pendingICE.get(id)||[])await x.pc.addIceCandidate(c).catch(()=>{})
+ pendingICE.delete(id)
+}
+async function receive({from:i,desc,key}){
+ if(desc.type==='ice'){
+ const x=(desc.offer?incoming:outgoing).get(i),id=i+':'+desc.session
+ if(x?.key===desc.session&&x.pc.remoteDescription)await x.pc.addIceCandidate(desc.candidate).catch(()=>{})
+ else if(pendingICE.size<128){
+ const list=pendingICE.get(id)||[]
+ if(list.length<32)list.push(desc.candidate)
+ pendingICE.set(id,list)
+ }
+ return
+ }
+ if(!listen)return
+ if(desc.type==='answer'){
+ const x=outgoing.get(i)
+ if(x?.key===key)await remote(x,desc,i)
+ return
+ }
+ const x=pair(incoming,i,key)
+ x.pc.ontrack=e=>{
+ const a=x.audio=document.createElement('audio');a.setAttribute('playsinline','')
+ a.autoplay=true;a.srcObject=new MediaStream([e.track]);document.body.append(a)
+ a.play().catch(()=>{say('点击屏幕恢复收听');document.addEventListener('click',()=>a.play().catch(()=>{}),{once:true})})
+ e.track.onended=()=>{if(incoming.get(i)===x)drop(incoming,i)}
+ }
+ await remote(x,desc,i)
+ await negotiate(incoming,i,x)
+}
+$('audio').onclick=()=>{
+ if(!window.RTCPeerConnection||!isSecureContext)return say('请使用支持 WebRTC 的 HTTPS 浏览器')
+ listen=!listen;if(!listen)reset();else publish();send('sync')
+}
+$('mic').onclick=async()=>{
+ if(stream)return silent()
+ if(!s.mic||opening)return
+ if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return say('请在 Edge 或 Chrome 的 HTTPS 页面打开')
+ listen=true;opening=true;text('voiceError','')
+ const mark=++epoch
+ try{
+ const media=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false})
+ if(mark!==epoch){media.getTracks().forEach(t=>t.stop());return}
+ stream=media
+ media.getAudioTracks()[0].onended=()=>{if(stream===media){silent();text('voiceError','麦克风已断开，请重新开麦')}}
+ try{ctx=new AudioContext();ctx.resume().catch(()=>{});analyser=ctx.createAnalyser();analyser.fftSize=512;samples=new Uint8Array(512);ctx.createMediaStreamSource(media).connect(analyser)}catch{analyser=null}
+ publish();send('sync')
+ }catch(err){text('voiceError',({NotAllowedError:'麦克风权限被拒绝，请在地址栏的权限设置中允许',NotFoundError:'未找到麦克风',NotReadableError:'麦克风不可用，请检查系统设置或占用'})[err.name]||err.message)}finally{opening=false}
+}
+window.addEventListener('pagehide',reset)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)silent()})
+</script></html>
+
+
+
+
+
+
+
+
+
+
+
