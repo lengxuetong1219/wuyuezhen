@@ -480,7 +480,7 @@ async function speak(key=s.phase,preview=false){
  const src=paths.shift()
  if(typeof src==='number'){setTimeout(next,src);return}
  a.src=src
- a.playbackRate=+$('speed').value*(/\/judge\/(?:2|39)\.mp3(?:\?|$)/.test(src)?0.8:1)
+ a.playbackRate=+$('speed').value*(/\/judge\/(?:1|2|3|37|39|40|41)\.mp3(?:\?|$)/.test(src)?0.8:1)
  a.play().catch(err=>{
  if(token!==narration)return
  if(err.name==='NotAllowedError')return recoverVoice()
