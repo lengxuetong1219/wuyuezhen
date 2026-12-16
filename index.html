@@ -77,8 +77,22 @@ body.play{background:#142931;color:white}
 #choices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px auto}
 #choices button{padding:11px 1px;font-size:13px;background:#1c3341}
 #marker h2{font-size:19px}
+#confirmBox{border:1px solid #af9259;border-radius:16px;background:linear-gradient(160deg,#173047,#0e1e2b);color:#f7e9cd;width:min(88vw,340px);padding:22px 20px;text-align:center;box-shadow:0 0 0 2px #7a5a2f,0 10px 40px #000b}
+#confirmBox::backdrop{background:#000a}
+#confirmBox h2{font-family:serif;font-size:21px;color:#f3d79a;letter-spacing:2px;margin:6px 0 14px}
+#confirmBox p{color:#e9dcc4;font-size:14px;line-height:1.7;margin:0 0 20px;white-space:pre-line}
+#confirmBox .row{gap:12px}
+#confirmBox button{border-radius:9px;font-weight:bold;letter-spacing:1px}
+#confirmBox .yes{background:linear-gradient(115deg,#f6dea9,#c29a57);color:#251b0a;border:0}
+#confirmBox .no{background:#20323f;border-color:#5a6b78}
+#darkVeil{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#0d1a2ce8,#02040af7);pointer-events:none;opacity:0;transition:opacity .6s}
+#darkVeil.show{opacity:1}
+#darkVeil span{font-family:serif;font-size:clamp(30px,9vw,58px);letter-spacing:.35em;text-indent:.35em;color:#e9d9b6;text-shadow:0 0 24px #6a8fbf88,0 2px 6px #000;animation:darkPulse 3s ease-in-out}
+@keyframes darkPulse{0%{opacity:0;transform:scale(.94)}18%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:scale(1.04)}}
 #table{min-height:max(calc(100svh - 32px),calc(164px + 6 * clamp(85px,12.3svh,107px)))}
 #table .seat .knives{position:absolute;top:14px;right:0;background:#9f2531;color:#fff6d6;border:1px solid #ffc3a5;border-radius:6px;max-width:70px;overflow-wrap:anywhere;font:bold 11px/15px system-ui;padding:1px 3px;box-shadow:0 2px 5px #0008}
+#table .seat .got{position:absolute;z-index:5;top:0;right:0;background:#b9821f;color:#fff8e2;border:1px solid #ffe08a;border-radius:20px;font:bold 12px/16px system-ui;padding:0 6px;box-shadow:0 1px 4px #0009}
+#table .seat:has(.got) .hand{top:auto;bottom:0}
 #table .seat .unknown:before{content:attr(data-symbol)}
 #table .seat.own{background:none;border:none}
 #myPhoto{width:54px;height:54px;flex:none;border-radius:50%;object-fit:cover;border:2px solid #edc17f}
@@ -209,6 +223,8 @@ body.play{background:#142931;color:white}
 <input type="file" id="clip" accept="audio/*"><p id="clipInfo" role="status"></p>
 <button id="preview">试听</button> <button id="eraseClip">移除本段</button>
 </dialog><dialog id="report"></dialog><dialog id="marker"><h2 id="subject"></h2><div id="decision"></div><div id="choices"></div><form method="dialog"><button>关闭</button></form></dialog>
+<dialog id="confirmBox"><h2 id="confirmTitle">请确认</h2><p id="confirmMsg"></p><div class="row"><button class="no" id="confirmNo">取消</button><button class="yes" id="confirmYes">确定</button></div></dialog>
+<div id="darkVeil" aria-hidden="true"><span>天黑请闭眼</span></div>
 <input hidden type="file" id="upload" accept="image/*"><dialog id="card"><div class="portrait" id="big"></div><h2 id="caption"></h2><button id="changePhoto">更换头像</button><button id="clearPhoto">恢复默认</button><form method="dialog"><button>收起身份卡</button></form></dialog><div id="msg" role="alert"></div></main>
 <script>
 const $=id=>document.getElementById(id),text=(id,v)=>$(id).textContent=v
@@ -221,6 +237,21 @@ const photos={}
 function welcome(){
  if(!synth)return
  sayCue('欢迎来到雾月镇')
+}
+const nightPhase=p=>['混血儿行动','夜晚','用药'].includes(p)
+let darkKey=''
+function readNight(on,state){
+ const key=on?[state.round,state.day].join('/'):''
+ const fresh=on&&key!==darkKey
+ darkKey=key
+ return fresh
+}
+let darkTimer
+function showDark(){
+ const v=$('darkVeil');if(!v)return
+ v.classList.remove('show');void v.offsetWidth;v.classList.add('show')
+ const span=v.querySelector('span');span.style.animation='none';void span.offsetWidth;span.style.animation=''
+ clearTimeout(darkTimer);darkTimer=setTimeout(()=>v.classList.remove('show'),3000)
 }
 let photo=localStorage.avatar||''
 function preview(){
@@ -280,6 +311,7 @@ async function send(op,target){
  s=a.s;if(!s.order){s.order=[];s.listeners=[];s.count=s.seats.length;s.owner=s.me===0;s.swap=null;s.audience=0;s.legacy=true}demo=a.demo;ice=a.ice;offset=a.now-Date.now()
  document.body.classList.add('play');document.body.classList.toggle('night',['夜晚','混血儿行动','用药'].includes(s.phase));$('home').hidden=true;$('table').hidden=false
  const nextKey=[s.round,s.day,s.phase,s.speaker].join('/')
+ if(readNight(nightPhase(s.phase),s))showDark()
  if(entering&&reading)welcome()
  else if(reading&&stageKey!==nextKey)speak()
  render()
@@ -294,7 +326,7 @@ for(const op of ['create','join','demo','watch'])$(op).onclick=()=>{
  send(op)
 }
 $('resume').onclick=()=>{auth=saved;send('sync')}
-$('back').onclick=()=>{if(confirm('返回首页会断开语音，座位仍保留。'))location.href='/'}
+$('back').onclick=()=>{ask('返回首页会断开语音，座位仍保留。','返回首页').then(ok=>{if(ok)location.href='/'})}
 $('share').onclick=async()=>{let origin=location.origin
  if(['127.0.0.1','localhost'].includes(location.hostname)){
  if(location.port!=='8792')return say('请发送公网入口和房号，本机地址仅自己可用')
@@ -306,7 +338,12 @@ $('share').onclick=async()=>{let origin=location.origin
  }catch{return say('请用 CopyInvite.cmd 复制最新公网入口，再发房号')}
  }
  const url=origin+'/?room='+auth.code;try{await navigator.clipboard.writeText(url);say('邀请链接已复制')}catch{prompt('复制邀请',url)}}
-function titlePhase(){return s.day===1?({'混血儿行动':'混血儿睁眼 0-15 秒','夜晚':'狼人、预言家睁眼 0-45 秒','用药':'女巫睁眼 45-60 秒'})[s.phase]||s.phase:s.phase}
+function titlePhase(){
+ const first={'混血儿行动':'混血儿睁眼 0-15 秒','夜晚':'狼人、预言家睁眼 0-45 秒','用药':'女巫睁眼 45-60 秒'}
+ const later={'夜晚':'狼人、预言家睁眼 0-45 秒','用药':'女巫睁眼 45-60 秒'}
+ if(s.phase==='技能等待')return '等待玩家发动技能'
+ return (s.day===1?first:later)[s.phase]||s.phase
+}
 function announce(){return (s.day?'第'+s.day+'天，':'')+titlePhase()+(s.speaker>=0?'，请'+(s.speaker+1)+'号发言':'')+(s.winner||'')}
 const judgeKeys=['候场','混血儿行动','狼人行动','用药','上警','竞选发言','退水','退水与自爆','警长投票','警长 PK 发言','警长复投','首夜遗言','警长选序','讨论','警长归票','投票','放逐 PK 发言','放逐复投','技能等待','警徽移交','结束','好人阵营获胜','狼人阵营获胜','天黑','天亮',...Array.from({length:12},(_,i)=>(i+1)+'号'),'预言家行动']
 for(const k of judgeKeys)$('cue').add(new Option(k,k))
@@ -386,6 +423,10 @@ async function speak(key=s.phase,preview=false){
  music.currentTime=0
  }else if(night&&privateKey&&privateKey!==nightCue(s))prefix.push([42,'请闭眼'])
  if(!night&&nightId&&!['上警','退水与自爆','结束','候场'].includes(key))prefix.push([24,'天亮了，请查看昨夜的结果'])
+ if(!night&&ai&&key==='投票'&&s.guide!=null){
+  if(Array.isArray(s.guide))prefix.push([44,'警长归票两人平票 PK，警长票按一票计'],[45,'警长票变为一票'])
+  else if(s.guide>=0)prefix.push([14,'警长归票 '+s.guide])
+ }
  nightId=id;privateKey=night?nightCue(s):'';syncMusic()
  if(night){key=privateKey;line=key?({狼人行动:'请狼人睁眼，选择目标',预言家行动:'请预言家睁眼，进行查验',混血儿行动:'请混血儿睁眼，选择榜样',用药:'请女巫睁眼，决定是否用药'})[key]:''}
  for(const [num,msg] of prefix){if(ai)paths.push(soundPath(num));else sayCue(msg)}
@@ -393,6 +434,7 @@ async function speak(key=s.phase,preview=false){
  }
  const file=key&&await clipStore('get',key).catch(()=>null)
  if(token!==narration)return
+ if(!preview&&key==='技能等待'&&!file&&ai){sayCue('等待玩家发动技能');return}
  const number=!preview&&s.speaker>=0?s.speaker+1:0
  const call=auth.code+'.'+s.round+'.'+s.day+'.'+key
  const repeat=number&&call===previousCall
@@ -465,7 +507,8 @@ async function chooseKnife(target){
 }
 function pick(t,label){
  if(s.phase==='夜晚'&&s.role==='狼人')return chooseKnife(t)
- if(['上警','退水','退水与自爆'].includes(s.phase)||confirm('确认'+label+'？'))send('pick',t)
+ if(['上警','退水','退水与自爆'].includes(s.phase))return send('pick',t)
+ ask(label+'？','确认选择').then(ok=>{if(ok)send('pick',t)})
 }
 function add(label,fn,style='gold'){
  let b=document.createElement('button');b.textContent=label;b.className=style;b.onclick=fn;$('buttons').append(b)
@@ -474,6 +517,17 @@ let last='',markKey='',marks={}
 const labels=['','狼人','预言家','女巫','猎人','白痴','混血儿','村民','好人','疑似狼','神职','金水','银水','查杀','第一警徽流','第二警徽流']
 const badgeText={'狼人':'狼','预言家':'预','女巫':'女','猎人':'猎','白痴':'白','混血儿':'混','村民':'民','好人':'好人','疑似狼':'疑狼','神职':'神','第一警徽流':'警1','第二警徽流':'警2','金水':'金水','银水':'银水','查杀':'查杀'}
 const colors={'金水':'#ffe287','银水':'#d9eaff','查杀':'#ff726e','狼人':'#ff8787','预言家':'#7bd4ff','女巫':'#d7a1ff','猎人':'#ffad62','白痴':'#ff98ce','混血儿':'#60e6d9','村民':'#b6eb84','好人':'#adf8a4','疑似狼':'#ff9d95','神职':'#96afff','第一警徽流':'#ffe170','第二警徽流':'#ffc066'}
+function ask(msg,title='请确认'){
+ return new Promise(resolve=>{
+  text('confirmTitle',title);text('confirmMsg',msg)
+  const box=$('confirmBox')
+  const done=v=>{box.close();$('confirmYes').onclick=null;$('confirmNo').onclick=null;box.onclose=null;resolve(v)}
+  $('confirmYes').onclick=()=>done(true)
+  $('confirmNo').onclick=()=>done(false)
+  box.onclose=()=>resolve(false)
+  box.showModal()
+ })
+}
 function markSeat(i,action,label,showCard=false){
  const rev=s.rev
  text('subject',(i+1)+'号 · '+s.seats[i].name)
@@ -643,7 +697,7 @@ function render(){
  function action(op,title,msg){
  const button=document.createElement('button');button.textContent=title
  if(op==='kick')button.className='red'
- button.onclick=()=>{if(confirm(label.textContent+'\n'+msg))send(op,m.j)}
+ button.onclick=()=>{ask(msg,title).then(ok=>{if(ok)send(op,m.j)})}
  row.append(button)
  }
  if(m.canGive)action('transfer','转交房主','确定转交？你将失去房主管理权限。')
@@ -685,6 +739,9 @@ function render(){
  badge.textContent=results[a.n];badge.title='预言家查验 · '+results[a.n]
  b.append(badge)
  }
+ if(a?.got>0){
+ const tag=document.createElement('i');tag.className='got';tag.textContent='票 '+a.got;b.append(tag)
+ }
  if(a?.knives?.length){
  const tag=document.createElement('i');tag.className='knives';tag.textContent='刀 '+a.knives.join('、');b.append(tag)
  }
@@ -704,7 +761,7 @@ function render(){
  }
  if(!s.legacy&&lobby&&i!==s.me&&(!s.watch||!a)){
  b.title=a?'申请互换':'入座'
- b.onclick=()=>{if(!a||a.bot||confirm('向 '+(i+1)+' 号申请换座？'))send('seat',i)}
+ b.onclick=()=>{if(!a||a.bot)return send('seat',i);ask('向 '+(i+1)+' 号申请换座？','申请换座').then(ok=>{if(ok)send('seat',i)})}
  }
  if(ok&&i!==s.me)b.onclick=()=>pick(i,(s.phase==='用药'?'毒杀':'选择')+(i+1)+'号')
  const slot=document.createElement('div')
@@ -771,7 +828,7 @@ function render(){
  $('explode').hidden=!s.blast
  const rev=s.rev
  $('done').onclick=()=>{if(s.rev===rev&&s.me===s.speaker)send('advance')}
- $('explode').onclick=()=>{if(s.rev===rev&&s.blast&&confirm('自爆将立即出局，确认？'))send('blast')}
+ $('explode').onclick=()=>{if(s.rev!==rev||!s.blast)return;ask('自爆将立即出局，本阶段无法撤销。','确认自爆').then(ok=>{if(ok&&s.rev===rev)send('blast')})}
  if(s.winner){
  add('查看结算',showResults)
  if(s.owner)add('再来一局',()=>send('again'))
