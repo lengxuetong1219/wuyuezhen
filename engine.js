@@ -88,7 +88,7 @@ function advance(r){
  if(r.queue.length){r.rev++;r.until=Date.now()+duration(r);r.speechAt=Date.now();return}
  if(r.phase==='讨论'&&r.badge>=0&&!r.dead.includes(r.badge)){phase(r,'警长归票');r.until=Date.now()+15000;return}
  phase(r,speeches[r.phase])
- if(r.phase==='退水')r.until=Date.now()+10000
+ if(r.phase==='退水'){if(r.candidates.length<=1)return election(r);r.until=Date.now()+10000}
  if(r.phase.endsWith('复投')&&!voters(r).length)ballot(r,[])
 }
 function withdraw(r,i){
@@ -99,9 +99,10 @@ function withdraw(r,i){
  r.rev++
  if(r.phase==='竞选发言'){
  r.queue=r.queue.filter(j=>j!==i)
- if(!r.queue.length)return election(r)
+ if(r.candidates.length<=1||!r.queue.length)return election(r)
  r.until=Date.now()+duration(r)
  }
+ if(['退水','退水与自爆'].includes(r.phase)&&r.candidates.length<=1)return election(r)
 }
 function channel(r,i){
  if(HOLD_PHASES.includes(r.phase))return ''
@@ -247,7 +248,7 @@ function view(r,id,observer=-1){
  seats:all(r).map(j=>({n:j+1,identity:end?r.roles[j]:undefined,camp:end?b.camp(r,j):undefined,cause:r.causes?.[j],pack:i>=0&&j!==i&&r.roles[i]==='狼人'&&r.roles[j]==='狼人',knives:wolfEyes&&r.phase==="夜晚"&&r.roles[i]==="狼人"?live.filter(k=>r.roles[k]==="狼人"&&r.answers[k]===j).concat(r.blastWolf>=0&&r.roles[r.blastWolf]==="狼人"&&!live.includes(r.blastWolf)&&r.answers[r.blastWolf]===j?[r.blastWolf]:[]).map(k=>k+1):undefined,hand:hand(r,j,i),dead:!live.includes(j),tag:[
  j===i?(r.phase==='上警'&&r.answers[i]===-2?'我·不上警':'我'):'',j===r.badge?'警长':'',hand(r,j,i)==='down'?'退水':hand(r,j,i)==='up'?'上警':'',
  end?r.roles[j]:j===r.fool?'白痴':r.gunners?.includes(j)?'猎人':r.roles[i]==='狼人'&&r.roles[j]==='狼人'?'狼':''
- ].filter(Boolean).join(' '),reveal:!end&&(j===r.fool||r.gunners?.includes(j))?r.roles[j]:''}))}
+ ].filter(Boolean).join(' '),reveal:(j===r.fool||r.gunners?.includes(j))?r.roles[j]:''}))}
 }
 function voters(r){return all(r).filter(i=>task(r,i))}
 function tally(r,entries,wolf=false){
@@ -479,6 +480,7 @@ function act(r,id,e){
  }
  r.answers[i]=t
  board(r).onPick(r,i,t)
+ if(r.phase==='上警'&&alive(r).every(j=>Object.hasOwn(r.answers,j))&&all(r).filter(j=>r.answers[j]===-1).length===1)return resolve(r)
  if(!timed(r)&&!votes.includes(r.phase)&&!voters(r).length)resolve(r)
 }
 module.exports={view,act,channel,canTalk,tick,markMic}

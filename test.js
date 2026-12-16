@@ -89,8 +89,8 @@ assert(!get(0).task&&get(2).task)
 vote(()=>1);assert.equal(r.badge,1)
 r=structuredClone(saved)
 go(1,'pick',-1)
-assert.equal(r.phase,'退水与自爆')
-r.until=Date.now()-1;tick(r);assert.equal(r.badge,0)
+assert.equal(r.phase,'警长当选','退水后只剩一名警上玩家应立即自动当选')
+assert.equal(r.badge,0)
 r=saved
 go(6,'blast');passSkills();assert.equal(r.day,3);assert.equal(r.badge,-1)
 assert(r.log.some(x=>x.includes('吞警徽')))
@@ -138,17 +138,13 @@ assert.deepEqual(get(0).task.buttons,[{label:'退水',value:-1}])
 assert(!get(2).task)
 go(0,'pick',-1)
 assert(!get(0).task)
-assert.equal(get(3).seats[0].hand,'down')
-assert.equal(get(3).seats[1].hand,'up')
-tick(r);assert.equal(r.phase,'退水')
-waitWithdrawal();assert.equal(r.badge,1)
+assert.equal(r.phase,'警长当选','退水后只剩一名警上玩家应立即自动当选')
+assert.equal(r.badge,1)
 assert(get(3).seats.every(a=>!a.hand))
-first();finish();go(0,'pick',-1);go(1,'pick',-1)
-assert.equal(r.phase,'退水');waitWithdrawal();assert.equal(r.badge,-1)
 first();go(5,'blast');afterBlast();vote(i=>i===0?4:10);vote(()=>-1)
 go(1,'pick',-1)
-assert.equal(get(3).seats[1].hand,'down')
-assert.equal(get(3).seats[0].hand,'up')
+assert.equal(r.phase,'警长当选','退水后只剩一名警上玩家应立即自动当选')
+assert.equal(r.badge,0)
 init();r.roles=board(r).roles.slice();vote(()=>5)
 vote(i=>i===0?4:i===4?5:9);vote(()=>-1)
 const before=structuredClone(get(11))
@@ -191,7 +187,10 @@ console.log('Seats, owner and spectator privacy OK')
 {
 const starts=new Set(),directions=new Set()
 for(let k=0;k<50;k++){
- first();finish();go(0,'pick',-1);go(1,'pick',-1);waitWithdrawal()
+ init();r.roles=board(r).roles.slice();vote(()=>5)
+ vote(i=>i===0?4:i===4?5:9)
+ vote(()=>-1)
+ vote(()=>-2)
  for(let n=0;n<60&&r.phase!=='讨论';n++){
   passHold()
   if(r.phase==='首夜遗言'){while(r.queue.length)go(r.queue[0],'advance')}
@@ -474,9 +473,9 @@ for(const double of [true,false]){
  assert.equal(r.phase,'竞选发言')
  assert.equal(get(0).canWithdraw,true,'上警结束后可退水')
  go(0,'withdraw')
- assert.equal(get(1).seats[0].hand,'down','退水即时可见')
- assert(!get(1).seats[0].tag.includes('上警'))
- assert.equal(r.candidates.length,1)
+ assert.equal(r.phase,'警长当选','只剩一名警上玩家应立即自动当选警长')
+ assert.equal(r.badge,1)
+ assert.deepEqual(r.candidates,[])
  console.log('No withdraw during election signup, allowed after speeches OK')
 }
 console.log('All new-rule checks OK')
@@ -841,6 +840,7 @@ console.log('All batch-8 checks OK')
  assert(!html.includes('foolTag')&&!html.includes('hunterTag'),'不再使用独立标记渲染')
  assert(html.includes('if(a?.reveal)setPortrait(face,a.reveal)'),'猎人和白痴亮底牌时直接公示身份牌')
  assert(html.includes('if(a.reveal&&!flags.includes(a.reveal))flags.push(a.reveal)'),'公示底牌时同步显示身份名')
+ assert(html.includes('revealTag')&&html.includes('rt.textContent=a.reveal'),'翻牌后头像上方应亮出底牌两字')
  assert(!html.includes('[44,'),'已删除 警长归票X号Y号PK 语音')
  assert(!html.includes('[45,'),'已删除 警长票变为一票 语音')
  assert(html.includes("prefix.push([14,'警长归票 '+s.guide])")||html.includes("[14,"),'仍保留单警长归票语音 14')
@@ -893,3 +893,41 @@ console.log('All batch-9 checks OK')
  console.log('79 audio refresh OK')
 }
 console.log('All batch-10 checks OK')
+
+// 第十一批：警上仅剩一人立即当选、猎人开枪翻牌、底牌文字标注
+{
+ init();r.roles=board(r).roles.slice();r.day=1;r.phase='上警';r.rev++;r.badge=-1;r.candidates=[];r.off=[];r.answers={};r.queue=[];r.until=Date.now()+10000
+ go(0,'pick',-1)
+ for(let i=1;i<12;i++)go(i,'pick',-2)
+ assert.equal(r.phase,'警长当选','只剩一名上警玩家应立即结束上警并当选')
+ assert.equal(r.badge,0)
+ assert.deepEqual(r.candidates,[])
+ console.log('Signup single candidate auto-elect OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.roles[9]='白痴';r.fool=9;r.dead=[9];r.phase='结束';r.winner='好人'
+ assert.equal(get(0).seats[9].reveal,'白痴','结算时仍保留白痴翻牌标记')
+ assert.equal(get(0).seats[9].tag.includes('白痴'),true)
+ console.log('Fool reveal persists at end OK')
+}
+{
+ init();r.roles=board(r).roles.slice()
+ assert.equal(r.roles[2],'猎人')
+ vote(()=>5);vote(i=>i===0?9:2);vote(()=>10);vote(i=>i===0?-1:-2)
+ assert.equal(r.phase,'首夜遗言')
+ go(2,'advance');assert.equal(r.phase,'技能等待');assert.equal(r.shot,2)
+ go(2,'pick',9)
+ assert(r.gunners.includes(2),'猎人开枪后应记录已翻牌')
+ for(const id of [0,1,3,5,9]){const a=get(id);assert.equal(a.seats[2].reveal,'猎人');assert(a.seats[2].tag.includes('猎人'))}
+ assert(r.dead.includes(9))
+ r.until=Date.now()-1;tick(r);passSkills()
+ assert.equal(get(0).seats[2].reveal,'猎人')
+ console.log('Hunter shot reveal persists across phases OK')
+}
+{
+ const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
+ assert(html.includes(".revealTag")&&html.includes("rt.className='revealTag'"),'应渲染底牌文字标签')
+ assert(html.includes("rt.textContent=a.reveal"),'底牌标签文字应为猎人/白痴')
+ console.log('Batch-11 frontend reveal tag OK')
+}
+console.log('All batch-11 checks OK')
