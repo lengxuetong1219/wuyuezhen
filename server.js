@@ -177,7 +177,9 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Frame-Options','DENY')
  if(req.method==='GET'&&/^\/judge\/(?:[0-9]|[12][0-9]|3[0-9]|4[0-3])\.mp3(?:\?jm2)?$/.test(req.url)){
- const path=__dirname+req.url.split('?')[0]
+ const rel=req.url.split('?')[0]
+ let path=__dirname+rel
+ if(!fs.existsSync(path))path=__dirname+'/'+rel.split('/').pop()
  if(!fs.existsSync(path)){res.statusCode=404;return res.end()}
  res.setHeader('Content-Type','audio/mpeg');res.setHeader('Cache-Control','public, max-age=86400')
  res.setHeader('Content-Length',fs.statSync(path).size)
