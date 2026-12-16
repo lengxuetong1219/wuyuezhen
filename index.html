@@ -200,7 +200,7 @@ body.play{background:#142931;color:white}
 </div></section><dialog id="judge">
 <form method="dialog"><button style="float:right">完成</button></form><h2>法官播报</h2>
 <button id="toggleRead" class="gold">关闭播报</button>
-<button id="toggleMusic">关闭背景音乐</button>
+<button hidden id="toggleMusic">关闭背景音乐</button>
 <label>法官音色<select id="tone"></select></label>
 <label>音量<input type="range" id="loud" min="0" max="1" step=".05" value=".85"></label>
 <label>语速<input type="range" id="speed" min=".6" max="1.6" step=".1" value="1"></label>
@@ -359,9 +359,7 @@ const soundPath=id=>'/judge/'+id+'.mp3?jm2'
 const music=new Audio(soundPath(43))
 music.loop=true
 function syncMusic(){
- music.volume=Number($('loud').value)*.16
- if(!nightId||!reading||!musicOn){music.pause();return}
- if(music.paused)music.play().catch(()=>{})
+ music.pause();return  // 背景音乐已停用
 }
 $('loud').addEventListener('input',syncMusic)
 document.addEventListener('click',()=>{if(nightId&&reading&&music.paused)syncMusic()})
@@ -476,7 +474,7 @@ let last='',markKey='',marks={}
 const labels=['','狼人','预言家','女巫','猎人','白痴','混血儿','村民','好人','疑似狼','神职','金水','银水','查杀','第一警徽流','第二警徽流']
 const badgeText={'狼人':'狼','预言家':'预','女巫':'女','猎人':'猎','白痴':'白','混血儿':'混','村民':'民','好人':'好人','疑似狼':'疑狼','神职':'神','第一警徽流':'警1','第二警徽流':'警2','金水':'金水','银水':'银水','查杀':'查杀'}
 const colors={'金水':'#ffe287','银水':'#d9eaff','查杀':'#ff726e','狼人':'#ff8787','预言家':'#7bd4ff','女巫':'#d7a1ff','猎人':'#ffad62','白痴':'#ff98ce','混血儿':'#60e6d9','村民':'#b6eb84','好人':'#adf8a4','疑似狼':'#ff9d95','神职':'#96afff','第一警徽流':'#ffe170','第二警徽流':'#ffc066'}
-function markSeat(i,action,label){
+function markSeat(i,action,label,showCard=false){
  const rev=s.rev
  text('subject',(i+1)+'号 · '+s.seats[i].name)
  $('decision').replaceChildren();$('choices').replaceChildren()
@@ -484,6 +482,11 @@ function markSeat(i,action,label){
  const b=document.createElement('button');b.className='gold';b.textContent=label
  b.onclick=()=>{$('marker').close();if(s.rev===rev)action();else say('阶段已变更，请重新选择')}
  $('decision').append(b)
+ }
+ if(showCard){
+ const c=document.createElement('button');c.textContent='查看身份卡'
+ c.onclick=()=>{$('marker').close();setPortrait($('big'),s.role);text('caption',(i+1)+'号 · '+s.role);$('card').showModal()}
+ $('decision').append(c)
  }
  for(const v of labels){
  const b=document.createElement('button');b.textContent=v||'清除标记'
@@ -667,8 +670,14 @@ function render(){
  const face=document.createElement('i')
  setPortrait(face,s.role)
  b.append(face);b.querySelector('small').textContent=(a.dead?'出局 · ':'')+s.role+(a.tag.includes('警长')?' · 警长':'')
- b.title='查看我的身份卡'
- b.onclick=()=>{setPortrait($('big'),s.role);text('caption',(i+1)+'号 · '+s.role);$('card').showModal()}
+ const selfLabel=knifeTurn?'将自己选为今晚刀口':s.phase==='用药'?'毒杀自己':s.phase.includes('投')?'投给自己':'选择自己'
+ b.title=ok?selfLabel+' · '+(i+1)+'号':'查看我的身份卡'
+ b.onclick=()=>{
+ if(ok&&!markMode){
+ const act=()=>pick(i,selfLabel+' · '+(i+1)+'号')
+ markSeat(i,act,selfLabel+' · '+(i+1)+'号',true)
+ }else{setPortrait($('big'),s.role);text('caption',(i+1)+'号 · '+s.role);$('card').showModal()}
+ }
  }
  if(a&&results[a.n]){
  const badge=document.createElement('i')
@@ -697,7 +706,6 @@ function render(){
  b.title=a?'申请互换':'入座'
  b.onclick=()=>{if(!a||a.bot||confirm('向 '+(i+1)+' 号申请换座？'))send('seat',i)}
  }
- if(ok&&i===s.me&&!markMode)add('自刀 · '+(i+1)+'号',()=>pick(i,'将自己选为今晚刀口'),'red')
  if(ok&&i!==s.me)b.onclick=()=>pick(i,(s.phase==='用药'?'毒杀':'选择')+(i+1)+'号')
  const slot=document.createElement('div')
  slot.className='slot';slot.append(b)
@@ -749,7 +757,7 @@ function render(){
  }
  b.style.setProperty('--tone',colors[role]||'#ffdd9a')
 
- if(knifeTurn&&ok&&!markMode){
+ if(knifeTurn&&ok&&!markMode&&i!==s.me){
  b.title='选择 '+(i+1)+' 号为刀口'
  b.onclick=()=>chooseKnife(i)
  }
