@@ -235,8 +235,10 @@ let saved=JSON.parse(localStorage.moon||'{}')
 let musicOn=localStorage.musicOn!=='0'
 const photos={}
 function welcome(){
- if(!synth)return
- sayCue('欢迎来到雾月镇')
+ stopCue()
+ const a=playingCue=new Audio(soundPath(47))
+ a.volume=+$('loud').value
+ a.play().catch(()=>{if(synth)sayCue('欢迎来到雾月镇')})
 }
 const nightPhase=p=>['混血儿行动','夜晚','用药'].includes(p)
 let darkKey=''
