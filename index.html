@@ -434,14 +434,13 @@ async function speak(key=s.phase,preview=false){
  }
  const file=key&&await clipStore('get',key).catch(()=>null)
  if(token!==narration)return
- if(!preview&&key==='技能等待'&&!file&&ai){sayCue('等待玩家发动技能');return}
  const number=!preview&&s.speaker>=0?s.speaker+1:0
  const call=auth.code+'.'+s.round+'.'+s.day+'.'+key
  const repeat=number&&call===previousCall
  if(!preview)previousCall=call
  if(file)paths.push(URL.createObjectURL(file))
  else if(ai&&!repeat){
- const id=!preview&&s.winner?(s.winner==='好人'?21:22):!preview&&s.day>1?({狼人行动:39,预言家行动:40,用药:41}[key]??judgeKeys.indexOf(key)):judgeKeys.indexOf(key)
+ const id=!preview&&key==='技能等待'?46:!preview&&s.winner?(s.winner==='好人'?21:22):!preview&&s.day>1?({狼人行动:39,预言家行动:40,用药:41}[key]??judgeKeys.indexOf(key)):judgeKeys.indexOf(key)
  if(id>=0)paths.push(soundPath(id))
  }
  if(ai&&number)paths.push(soundPath(24+number))
