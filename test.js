@@ -830,17 +830,66 @@ console.log('All batch-8 checks OK')
 }
 {
  init();r.roles=board(r).roles.slice();r.roles[9]='白痴';r.fool=9;r.dead=[9];r.roles[2]='猎人';r.gunners=[2]
- assert.equal(get(0).seats[9].foolFlipped,true)
- assert.equal(get(0).seats[8].foolFlipped,false)
- assert.equal(get(0).seats[2].hunterShot,true)
- assert.equal(get(1).seats[3].hunterShot,false)
+ assert.equal(get(0).seats[9].reveal,'白痴')
+ assert.equal(get(0).seats[8].reveal,'')
+ assert(get(0).seats[9].tag.includes('白痴'))
+ assert.equal(get(0).seats[2].reveal,'猎人')
+ assert(get(0).seats[2].tag.includes('猎人'))
+ assert.equal(get(1).seats[3].reveal,'')
+ assert.equal(get(1).seats[9].reveal,'白痴','其他玩家也应看到翻牌白痴的底牌')
  const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
- assert(html.includes('foolTag')&&html.includes("ft.textContent='白神'"),'白痴翻牌应标注白神')
- assert(html.includes('hunterTag')&&html.includes("ht.textContent='猎人'"),'猎人开枪应标注猎人')
+ assert(!html.includes('foolTag')&&!html.includes('hunterTag'),'不再使用独立标记渲染')
+ assert(html.includes('if(a?.reveal)setPortrait(face,a.reveal)'),'猎人和白痴亮底牌时直接公示身份牌')
+ assert(html.includes('if(a.reveal&&!flags.includes(a.reveal))flags.push(a.reveal)'),'公示底牌时同步显示身份名')
  assert(!html.includes('[44,'),'已删除 警长归票X号Y号PK 语音')
- assert(html.includes('Array.isArray(s.guide))prefix.push([45'),'平票归票只保留警长票变一票')
+ assert(!html.includes('[45,'),'已删除 警长票变为一票 语音')
+ assert(html.includes("prefix.push([14,'警长归票 '+s.guide])")||html.includes("[14,"),'仍保留单警长归票语音 14')
  assert(html.includes("s.phase==='公布死讯'||s.phase==='警徽移交')key=''"),'警徽移交开始时不应提前播报')
  assert(html.includes('mic:!!stream'),'应上报开麦状态')
  console.log('Fool/Hunter badges and voice cleanup OK')
 }
 console.log('All batch-9 checks OK')
+
+// 第十批：删除45语音、白痴/猎人直接公示底牌、自定义开关重新随机、79 音质修复
+{
+ init();r.roles=board(r).roles.slice();r.roles[9]='白痴';r.fool=9;r.dead=[9];r.roles[2]='猎人';r.gunners=[2]
+ for(const id of [0,1,2,3,9]){const a=get(id);assert.equal(a.seats[9].reveal,'白痴');assert(a.seats[9].tag.includes('白痴'));assert.equal(a.seats[2].reveal,'猎人');assert(a.seats[2].tag.includes('猎人'))}
+ console.log('Fool/Hunter role card public reveal OK')
+}
+{
+ r=fresh('u0')
+ for(let i=1;i<12;i++)go(i,'join')
+ go(0,'custom',1)
+ assert.equal(r.custom,true);assert.equal(r.customRoles.length,12)
+ assert.equal(r.customRoles.filter(x=>x==='狼人').length,4,'自定义默认应为随机标准板子')
+ for(let i=0;i<6;i++)act(r,'u0',{op:'setrole',rev:r.rev,target:i,role:'狼人'})
+ assert(r.customRoles.filter(x=>x==='狼人').length>=6,'自定义设定应生效')
+ assert.throws(()=>act(r,'u1',{op:'setrole',rev:r.rev,target:0,role:'村民'}),/仅房主/)
+ go(0,'custom',0)
+ assert.equal(r.custom,false);assert.equal(r.customRoles,null,'关闭自定义应清空自定义身份')
+ go(0,'start')
+ assert.equal(r.roles.filter(x=>x==='狼人').length,4,'关闭自定义发牌必须重新随机为 4 狼')
+ assert.equal(r.roles.filter(x=>x==='预言家').length,1)
+ assert.equal(r.customRoles,null)
+ r=fresh('u0')
+ for(let i=1;i<12;i++)go(i,'join')
+ go(0,'custom',1)
+ for(let i=0;i<6;i++)act(r,'u0',{op:'setrole',rev:r.rev,target:i,role:'狼人'})
+ go(0,'custom',0)
+ go(0,'custom',1)
+ assert.equal(r.customRoles.filter(x=>x==='狼人').length,4,'重新开启自定义不应沿用旧的自定义表')
+ act(r,'u0',{op:'setrole',rev:r.rev,target:0,role:'预言家'})
+ go(0,'start')
+ assert.equal(r.roles[0],'预言家','自定义开启时按自定义发牌')
+ console.log('Custom off rerandomize and on reset OK')
+}
+{
+ const fsx=require('fs'),exe=null
+ const st=fsx.statSync(__dirname+'/judge/79.mp3')
+ assert(st.size>4000,'79 语音应重新编码')
+ const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
+ assert(html.includes('?jm3'),'音频缓存版本应更新')
+ assert(html.includes("a.preload='auto'"),'音频预加载减少卡顿')
+ console.log('79 audio refresh OK')
+}
+console.log('All batch-10 checks OK')

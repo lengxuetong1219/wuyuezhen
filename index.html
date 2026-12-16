@@ -202,11 +202,8 @@ body.play{background:#142931;color:white}
 #table #log .witchNote{background:#4a3048;color:#ffd9f0;border-left:2px solid #f0a6d8}
 #table .seat .idolTag{position:absolute;z-index:7;top:-9px;left:50%;transform:translateX(-50%);padding:0 4px;border:1px solid #8ff0e6;border-radius:6px;background:#0b5f63;color:#eafffa;font:700 10px/14px system-ui;letter-spacing:1px;white-space:nowrap;box-shadow:0 1px 3px #0008;pointer-events:none}
 #customBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0}
-#table .seat .foolTag,#table .seat .hunterTag{position:absolute;z-index:7;top:-9px;left:calc(50% - var(--diam)/2);padding:0 4px;border-radius:6px;font:700 10px/14px system-ui;letter-spacing:1px;white-space:nowrap;box-shadow:0 1px 3px #0008;pointer-events:none}
-#table .seat .foolTag{border:1px solid #ffd0ea;background:#8a2b67;color:#fff0fa}
-#table .seat .hunterTag{border:1px solid #ffd6a6;background:#8a4a16;color:#fff2df}
-#table .seat.dead:has(.foolTag),#table .seat.dead:has(.hunterTag){opacity:1}
-#table .seat.dead:has(.foolTag) .portrait,#table .seat.dead:has(.hunterTag) .portrait{opacity:.48}
+#table .seat.dead.revealed{opacity:1}
+#table .seat.revealed .portrait{opacity:.82}
 #customBox[hidden]{display:none}
 #customBox label{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px;color:#ffe0a0;background:#122a3a;border:1px solid #3f657c;border-radius:6px;padding:3px 6px;min-width:0}
 #customBox label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -415,7 +412,7 @@ function sayCue(line){
  u.rate=+$('speed').value;u.volume=+$('loud').value;synth.speak(u)
 }
 let previousCall='',nightId='',privateKey='',dawnSeen=0,stageSeen=0
-const soundPath=id=>'/judge/'+id+'.mp3?jm2'
+const soundPath=id=>'/judge/'+id+'.mp3?jm3'
 const music=new Audio(soundPath(43))
 music.loop=true
 function syncMusic(){
@@ -467,10 +464,7 @@ async function speak(key=s.phase,preview=false){
  if(s.phase==='首夜遗言')key=''
  if(night&&nightId!==id){prefix.push([s.day===1?38:23,'天黑请闭眼']);music.currentTime=0}
  if(!night&&!dawnNow&&nightId&&!['上警','退水与自爆','结束','候场'].includes(key))prefix.push([24,'天亮了，请查看昨夜的结果'])
- if(!night&&ai&&key==='投票'&&s.guide!=null){
-  if(Array.isArray(s.guide))prefix.push([45,'警长票变为一票'])
-  else if(s.guide>=0)prefix.push([14,'警长归票 '+s.guide])
- }
+ if(!night&&ai&&key==='投票'&&s.guide!=null&&!Array.isArray(s.guide)&&s.guide>=0)prefix.push([14,'警长归票 '+s.guide])
  nightId=id;privateKey=night?nightCue(s):'';syncMusic()
  if(night){key=privateKey;line=key?({狼人行动:'请狼人睁眼，选择目标',预言家行动:'请预言家睁眼，进行查验',混血儿行动:'请混血儿睁眼，选择榜样',用药:'请女巫睁眼，决定是否用药'})[key]:''}
  for(const [num,msg] of prefix){if(num===null){if(ai)paths.push(msg);continue}if(ai)paths.push(soundPath(num));else sayCue(msg)}
@@ -490,6 +484,7 @@ async function speak(key=s.phase,preview=false){
  if(ai&&number&&s.phase!=='首夜遗言')paths.push(soundPath(24+number))
  if(!paths.length)return sayCue(line)
  const a=playingCue=new Audio()
+ a.preload='auto'
  a.volume=+$('loud').value
  function next(){
  if(token!==narration)return
@@ -762,7 +757,7 @@ function render(){
  if(knifeTurn&&markMode)text('prompt','标记模式 · 点其他玩家头像标记')
  for(let i=0;i<12;i++){
  const a=s.seats[i],ok=s.task?.targets.includes(i),b=document.createElement('button')
- b.className='seat'+(a?.dead?' dead':'')+(s.speaker===i?' active':'')+(ok?' pick':'')
+ b.className='seat'+(a?.dead?' dead':'')+(a?.reveal?' revealed':'')+(s.speaker===i?' active':'')+(ok?' pick':'')
  for(const [tag,val] of [['b',String(i+1).padStart(2,'0')],['span',a?a.name:'待入座'],['small',a?[(a.dead?'出局':a.online?'':'离线'),a.tag].join(' '):'']]){
  let el=document.createElement(tag);el.textContent=val;b.append(el)}
  if(a&&i===s.me){
@@ -800,12 +795,6 @@ function render(){
  if(s.model===i){
   const idol=document.createElement('i');idol.className='idolTag';idol.textContent='偶像';idol.title='混血儿的榜样';idol.setAttribute('aria-hidden','true');b.append(idol)
  }
- if(a?.foolFlipped){
-  const ft=document.createElement('i');ft.className='foolTag';ft.textContent='白神';ft.title='白痴翻牌出局';ft.setAttribute('aria-hidden','true');b.append(ft)
- }
- if(a?.hunterShot){
-  const ht=document.createElement('i');ht.className='hunterTag';ht.textContent='猎人';ht.title='猎人开枪出局';ht.setAttribute('aria-hidden','true');b.append(ht)
- }
  if(a?.dead&&a.cause){
  const mark=document.createElement('i')
  const exile=a.cause==='放逐'
@@ -821,10 +810,11 @@ function render(){
  if(ok&&i!==s.me)b.onclick=()=>pick(i,(s.phase==='用药'?'毒杀':'选择')+(i+1)+'号')
  const slot=document.createElement('div')
  slot.className='slot';slot.append(b)
- const visible=i===s.me?s.role:(s.winner?['狼人','预言家','女巫','猎人','白痴','混血儿','村民'].find(v=>a?.tag.includes(v)):null)||marks[i]
+ const visible=i===s.me?s.role:a?.reveal||(s.winner?['狼人','预言家','女巫','猎人','白痴','混血儿','村民'].find(v=>a?.tag.includes(v)):null)||marks[i]
  if(i!==s.me){
  const face=document.createElement('i')
- if(s.winner&&visible&&['狼人','预言家','女巫','猎人','白痴','混血儿','村民'].includes(visible))setPortrait(face,visible)
+ if(a?.reveal)setPortrait(face,a.reveal)
+ else if(s.winner&&visible&&['狼人','预言家','女巫','猎人','白痴','混血儿','村民'].includes(visible))setPortrait(face,visible)
  else {face.className='portrait unknown';face.dataset.symbol=a?'✦':'＋'}
  b.prepend(face)
  if(a){
@@ -863,8 +853,10 @@ function render(){
  b.append(chip)
  }
  const cap=b.querySelector('small')
- const flags=[a.dead?'出局':!a.online?'离线':'',a.pack?'狼队友':'',a.tag.includes('警长')?'警长':'',a.tag.includes('房主')?'房主':'',a.tag.includes('不上警')?'不上警':''].filter(Boolean)
- cap.textContent=flags.join(' ')
+ const flags=[a.dead?'出局':!a.online?'离线':'',a.pack?'狼队友':'',a.tag.includes('警长')?'警长':'',a.tag.includes('房主')?'房主':'',a.tag.includes('不上警')?'不上警':'']
+ if(a.reveal&&!flags.includes(a.reveal))flags.push(a.reveal)
+ const visFlags=flags.filter(Boolean)
+ cap.textContent=visFlags.join(' ')
  if(a.pack&&a.dead)cap.textContent='狼队友·出局'
  }
  b.style.setProperty('--tone',colors[role]||'#ffdd9a')

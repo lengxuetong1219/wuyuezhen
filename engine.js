@@ -19,6 +19,11 @@ const chief=p=>['竞选发言','警长 PK 发言'].includes(p)
 function record(r,action,from,to,extra={}){
  ;(r.history??=[]).push({day:r.day,night:['混血儿行动','夜晚','用药'].includes(r.phase),action,from,to,...extra})
 }
+function shuffleRoles(list){
+ const pool=list.slice(),out=[]
+ while(pool.length)out.push(pool.splice(randomInt(pool.length),1)[0])
+ return out
+}
 function lastWords(r,...list){
  if(r.day!==1)return
  r.words=[...new Set([...(r.words||[]),...list])].sort((a,b)=>a-b)
@@ -241,8 +246,8 @@ function view(r,id,observer=-1){
  winner:end?r.winner:'',result:end&&i>=0?(b.camp(r,i)===r.winner?'胜利':'落败'):'',
  seats:all(r).map(j=>({n:j+1,identity:end?r.roles[j]:undefined,camp:end?b.camp(r,j):undefined,cause:r.causes?.[j],pack:i>=0&&j!==i&&r.roles[i]==='狼人'&&r.roles[j]==='狼人',knives:wolfEyes&&r.phase==="夜晚"&&r.roles[i]==="狼人"?live.filter(k=>r.roles[k]==="狼人"&&r.answers[k]===j).concat(r.blastWolf>=0&&r.roles[r.blastWolf]==="狼人"&&!live.includes(r.blastWolf)&&r.answers[r.blastWolf]===j?[r.blastWolf]:[]).map(k=>k+1):undefined,hand:hand(r,j,i),dead:!live.includes(j),tag:[
  j===i?(r.phase==='上警'&&r.answers[i]===-2?'我·不上警':'我'):'',j===r.badge?'警长':'',hand(r,j,i)==='down'?'退水':hand(r,j,i)==='up'?'上警':'',
- end?r.roles[j]:j===r.fool?'白痴':r.roles[i]==='狼人'&&r.roles[j]==='狼人'?'狼':''
- ].filter(Boolean).join(' '),hunterShot:!!r.gunners?.includes(j),foolFlipped:j===r.fool}))}
+ end?r.roles[j]:j===r.fool?'白痴':r.gunners?.includes(j)?'猎人':r.roles[i]==='狼人'&&r.roles[j]==='狼人'?'狼':''
+ ].filter(Boolean).join(' '),reveal:!end&&(j===r.fool||r.gunners?.includes(j))?r.roles[j]:''}))}
 }
 function voters(r){return all(r).filter(i=>task(r,i))}
 function tally(r,entries,wolf=false){
@@ -413,7 +418,7 @@ function act(r,id,e){
  if(e.op==='custom'){
  check(id===(r.owner||r.ids[0])&&r.phase==='候场','仅房主可在开局前设置自定义身份')
  r.custom=!!e.target
- if(r.custom&&!r.customRoles)r.customRoles=board(r).roles.slice()
+ r.customRoles=r.custom?(r.customRoles??shuffleRoles(board(r).roles)):null
  r.rev++;return
  }
  if(e.op==='setrole'){
@@ -430,8 +435,8 @@ function act(r,id,e){
   check(Array.isArray(r.customRoles)&&r.customRoles.length===n&&r.customRoles.every(x=>b.roles.includes(x)),'请先为每个座位分配身份')
   r.roles=r.customRoles.slice()
  }else{
-  const pool=b.roles.slice()
-  r.roles=r.ids.map(()=>pool.splice(randomInt(pool.length),1)[0])
+  r.customRoles=null
+  r.roles=shuffleRoles(b.roles)
  }
  r.notes=r.ids.map(()=>'');r.day=1;const now=Date.now();phase(r,'混血儿行动');r.nightAt=now+NIGHT_INTRO_MS;r.until=r.nightAt+15000;return
  }
