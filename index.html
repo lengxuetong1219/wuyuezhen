@@ -196,6 +196,10 @@ body.play{background:#142931;color:white}
 .wolfHistory small{display:block}
 .wolfChoices{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:5px}
 .wolfChoices span{background:#ffffff14;color:#fff;border-radius:4px;padding:3px}
+
+#table .seat .chiefStar{position:absolute;z-index:6;top:-5px;right:calc(50% - var(--diam)/2 - 5px);font:15px/16px "Segoe UI Emoji","Apple Color Emoji",sans-serif;filter:drop-shadow(0 1px 2px #000);pointer-events:none}
+#grid .slot:nth-child(n+7) .seat .chiefStar{right:auto;left:calc(50% - var(--diam)/2 - 5px)}
+#table #log .witchNote{background:#4a3048;color:#ffd9f0;border-left:2px solid #f0a6d8}
 </style>
 <main><header><span>☾　雾 月 镇</span><span id="room">NO. 12　 /　 私人局</span></header>
 <section id="home">
@@ -208,7 +212,7 @@ body.play{background:#142931;color:white}
 <section id="table" hidden><div class="row"><button id="share">复制邀请</button><button id="read">法官播报 · 开</button><button id="back">回首页</button></div>
 <div id="center"><h2 id="phase"></h2><div id="role"></div><div id="pack" hidden></div><div id="turn"><span id="prompt"></span> <b id="clock"></b></div>
 <details hidden id="admin"><summary>♛　房间管理</summary><small>候场移出后空座可加入。对局中移出玩家由模拟玩家接管。</small><div id="members"></div></details><div id="sequence" class="muted"></div><div id="swapbox" class="row"></div><small>点头像标记 · 仅自己可见</small><div id="buttons"></div>
-<details><summary>房间规则</summary>预女猎白混 · 双爆吞徽 · 平票一次 PK<br>上警 10 秒（期间不可退水） · 其余投票各 15 秒 · 超时弃票 · 自爆次日退水/自爆 10 秒<br>警长选序和归票各 15 秒 · 归票可归两人平票<br>每夜 63 秒（前 3 秒留空听闭眼语音）<br>首夜：0-3 秒闭眼 → 混血儿 3-18 秒 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>其后夜晚：0-3 秒闭眼 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>发言后 10 秒退水/自爆 · 出局 10 秒技能等待</details><details open><summary>本局记录</summary><div id="log"></div></details></div><div id="grid"></div><div id="dock"><div class="row"><button hidden id="explode">自爆</button><button id="audio">开启收听</button><button id="mic" disabled>开麦</button><button hidden id="done">结束发言</button></div><div id="meter" hidden>麦克风输入 <meter id="level" min="0" max="1" value="0"></meter></div><small id="voiceError" role="status"></small><p id="status" class="muted"></p>
+<details><summary>房间规则</summary>预女猎白混 · 双爆吞徽 · 平票一次 PK<br>上警 10 秒（期间不可退水） · 其余投票各 15 秒 · 超时弃票 · 自爆次日退水/自爆 10 秒<br>警长选序和归票各 15 秒 · 归票可归两人平票<br>每夜 63 秒（前 3 秒留空听闭眼语音）<br>首夜：0-3 秒闭眼 → 混血儿 3-18 秒 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>其后夜晚：0-3 秒闭眼 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>发言后 10 秒退水/自爆 · 出局 10 秒技能等待 · 第一天出局均有遗言（含猎人带走）</details><details open><summary>本局记录</summary><div id="log"></div></details></div><div id="grid"></div><div id="dock"><div class="row"><button hidden id="explode">自爆</button><button id="audio">开启收听</button><button id="mic" disabled>开麦</button><button hidden id="done">结束发言</button></div><div id="meter" hidden>麦克风输入 <meter id="level" min="0" max="1" value="0"></meter></div><small id="voiceError" role="status"></small><p id="status" class="muted"></p>
 </div></section><dialog id="judge">
 <form method="dialog"><button style="float:right">完成</button></form><h2>法官播报</h2>
 <button id="toggleRead" class="gold">关闭播报</button>
@@ -408,7 +412,7 @@ document.addEventListener('click',()=>{if(nightId&&reading&&music.paused)syncMus
 window.addEventListener('pagehide',()=>music.pause())
 window.addEventListener('pageshow',syncMusic)
 function nightCue(state){
- if(!state.alive||state.watch)return ''
+ if(state.watch||(!state.alive&&!state.ghostWolf))return ''
  const role=state.role
  if(state.phase==='混血儿行动'&&role==='混血儿')return state.phase
  if(state.phase==='夜晚'&&['狼人','预言家'].includes(role))return role+'行动'
@@ -428,9 +432,8 @@ async function speak(key=s.phase,preview=false){
   dawnSeen=s.dawnSeq;dawnNow=true
   const out=s.dawnOut||[]
   if(out.length){
-   prefix.push([48,'昨夜'])
-   for(const n of out)prefix.push([53+n,(n+1)+'号'])
-   prefix.push([50,'玩家倒牌'])
+   prefix.push([48,'昨夜'],[null,600])
+   out.forEach((n,k)=>prefix.push([k===out.length-1?65+n:53+n,(n+1)+'号'+(k===out.length-1?'玩家倒牌':'')]))
    for(let k=0;k<out.length;k++)prefix.push([46,'等待玩家发动技能'])
    dawnDeclare=s.day===1?51:52
    if(s.phase==='技能等待')key=''
@@ -465,7 +468,7 @@ async function speak(key=s.phase,preview=false){
  const id=!preview&&key==='技能等待'?46:!preview&&s.winner?(s.winner==='好人'?21:22):!preview&&s.day>1?({狼人行动:39,预言家行动:40,用药:41}[key]??judgeKeys.indexOf(key)):judgeKeys.indexOf(key)
  if(id>=0)paths.push(soundPath(id))
  }
- if(ai&&number)paths.push(soundPath(24+number))
+ if(ai&&number&&s.phase!=='首夜遗言')paths.push(soundPath(24+number))
  if(!paths.length)return sayCue(line)
  const a=playingCue=new Audio()
  a.volume=+$('loud').value
@@ -473,14 +476,14 @@ async function speak(key=s.phase,preview=false){
  if(token!==narration)return
  if(a.src.startsWith('blob:'))URL.revokeObjectURL(a.src)
  if(!paths.length){
- if(!ai&&number)sayCue('请'+number+'号发言')
+ if(!ai&&number&&s.phase!=='首夜遗言')sayCue('请'+number+'号发言')
  else if(file&&!preview&&s.winner)sayCue(s.winner+'阵营获胜')
  return
  }
  const src=paths.shift()
  if(typeof src==='number'){setTimeout(next,src);return}
  a.src=src
- a.playbackRate=+$('speed').value*(/\/judge\/(?:1|2|3|37|39|40|41)\.mp3(?:\?|$)/.test(src)?0.8:1)
+ a.playbackRate=+$('speed').value*(/\/judge\/(?:1|2|3|37|39|40|41|51)\.mp3(?:\?|$)/.test(src)?0.8:1)
  a.play().catch(err=>{
  if(token!==narration)return
  if(err.name==='NotAllowedError')return recoverVoice()
@@ -733,7 +736,7 @@ function render(){
  for(const [label,op] of [[(s.swap+1)+'号想换座 · 同意','accept'],['拒绝','decline']]){
  const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>send(op,s.swap);$('swapbox').append(btn)
  }}
- const knifeTurn=s.phase==='夜晚'&&s.role==='狼人'&&s.alive
+ const knifeTurn=s.phase==='夜晚'&&s.role==='狼人'&&(s.alive||s.ghostWolf)
  const results=seerResults(s)
  $('grid').replaceChildren();$('buttons').replaceChildren()
  if(knifeTurn)add(markMode?'返回选刀':'标记身份',()=>{markMode=!markMode;last='';render()})
@@ -771,6 +774,9 @@ function render(){
  icon.className='hand '+a.hand;icon.textContent='✋'
  icon.title=a.hand==='up'?(s.phase==='上警'?'已举手上警（不可退水）':'举手上警'):'放手退水'
  icon.setAttribute('aria-hidden','true');b.append(icon)
+ }
+ if(a?.tag.includes('警长')){
+  const star=document.createElement('i');star.className='chiefStar';star.textContent='⭐';star.title='警长';star.setAttribute('aria-hidden','true');b.append(star)
  }
  if(a?.dead&&a.cause){
  const mark=document.createElement('i')
@@ -864,6 +870,7 @@ function render(){
  }
  for(let i=s.log.length;i>=0;i--){
  if(i<s.log.length){if(polls.has(i))voteCard($('log'),polls.get(i));else el($('log'),'div','',s.log[i])}
+ for(const w of s.notes||[])if(w.at===i)el($('log'),'div','witchNote',w.text)
  for(const n of nights.get(i)||[]){
  const card=el($('log'),'section','wolfHistory')
  el(card,'strong','','第 '+n.day+' 夜 · '+(n.to<0?'空刀':'刀口 '+(n.to+1)+' 号'))

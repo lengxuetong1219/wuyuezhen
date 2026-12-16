@@ -12,7 +12,7 @@ function bots(r,robot){
  }
  if(['退水','退水与自爆'].includes(r.phase))return
  if(r.phase==='夜晚'){
- const wolves=r.ids.map((_,i)=>i).filter(i=>r.roles[i]==='狼人'&&!r.dead.includes(i))
+ const wolves=r.ids.map((_,i)=>i).filter(i=>r.roles[i]==='狼人'&&(!r.dead.includes(i)||r.blastWolf===i))
  const humans=wolves.filter(i=>!robot.has(r.ids[i]))
  const votes=humans.map(i=>r.answers[i]).filter(v=>v>=0)
  const count=j=>votes.filter(t=>t===j).length
@@ -177,7 +177,7 @@ setInterval(()=>{for(const [code,room] of rooms){
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Frame-Options','DENY')
- if(req.method==='GET'&&/^\/judge\/(?:[0-9]|[1-5][0-9]|6[0-4])\.mp3(?:\?jm2)?$/.test(req.url)){
+ if(req.method==='GET'&&/^\/judge\/(?:[0-9]|[1-5][0-9]|6[0-9]|7[0-6])\.mp3(?:\?jm2)?$/.test(req.url)){
  const rel=req.url.split('?')[0]
  let path=__dirname+rel
  if(!fs.existsSync(path))path=__dirname+'/'+rel.split('/').pop()

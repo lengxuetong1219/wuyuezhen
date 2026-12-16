@@ -538,3 +538,61 @@ console.log('All batch-4 checks OK')
  console.log('Dawn seq/deaths exposure OK')
 }
 console.log('All batch-5 checks OK')
+
+// 本批：第一天遗言含猎人带走、自爆狼次夜可沟通刀人、女巫记录号码、播报资源
+{
+ init();r.roles=board(r).roles.slice();r.day=1;r.phase='技能等待';r.rev++;r.answers={};r.queue=[];r.dead=[2,10];r.words=[2,10];r.shot=2;r.poisonedShot=-1;r.until=Date.now()+10000
+ go(2,'pick',9)
+ assert(r.dead.includes(9));assert.equal(r.phase,'首夜遗言');assert.deepEqual(r.queue,[2,9,10],'首日猎人带走者也应有遗言')
+ console.log('Day1 hunter victim gets last words OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.day=1;r.phase='投票';r.rev++;r.answers={};r.queue=[];r.badge=-1;r.guide=-1;r.pk=[];r.dead=[];r.words=null;r.until=Date.now()-1
+ for(let i=0;i<12;i++)r.answers[i]=9
+ tick(r)
+ assert.equal(r.phase,'技能等待');assert(r.dead.includes(9))
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'首夜遗言','第一天放逐出局也应有遗言');assert.deepEqual(r.queue,[9])
+ console.log('Day1 exile gets last words OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.phase='讨论';r.rev++;r.answers={};r.queue=[];r.badge=-1;r.day=1;r.until=Date.now()+15000
+ go(5,'blast')
+ assert.equal(r.phase,'夜晚');assert.equal(r.day,2);assert(r.dead.includes(5));assert.equal(r.blastWolf,5)
+ passIntro()
+ let v=get(5)
+ assert(v.ghostWolf&&v.mic,'自爆狼次夜应可在狼队发言');assert.equal(v.channel,'狼队');assert(v.task&&v.task.targets.includes(9),'自爆狼次夜应可选择刀口')
+ go(5,'pick',9)
+ assert.equal(r.answers[5],9);assert.deepEqual(get(6).seats[9].knives,[6],'狼队应看到自爆狼的选刀')
+ r.save=false;r.poison=false;r.until=Date.now()-1;tick(r)
+ assert.equal(r.blastWolf,-1);assert(!get(5).ghostWolf&&!get(5).mic,'次夜结束后自爆狼恢复出局状态')
+ assert.equal(r.phase,'技能等待')
+ console.log('Blasted wolf acts next night then expires OK')
+}
+{
+ const real=Date.now;let ms=real()
+ try{
+  Date.now=()=>ms
+  init();r.roles=board(r).roles.slice();r.day=2;r.phase='夜晚';r.rev++;r.answers={5:9,0:9};r.queue=[];r.knife=-1;r.toxic=-1;r.knifeSeq={};r.save=true;r.poison=true;r.until=ms-1
+  tick(r);assert.equal(r.phase,'用药')
+  let w=get(1)
+  assert(w.notes.some(n=>n.text.includes('刀口：10号')),'女巫记录应显示吃到的刀口号码')
+  assert.equal(get(0).notes.length,0,'女巫记录仅女巫本人可见')
+  go(1,'pick',10);r.until=ms-1;tick(r)
+  w=get(1)
+  assert(w.notes.some(n=>n.text.includes('使用毒药：11号')),'女巫记录应显示毒人号码')
+  assert.equal(r.phase,'技能等待')
+  console.log('Witch private knife/poison notes OK')
+ }finally{Date.now=real}
+}
+{
+ const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
+ assert(html.includes('41|51'),'请发表遗言应使用 0.8 倍速')
+ assert(html.includes('65+n'),'应使用连贯的号数+玩家倒牌语音')
+ assert(html.includes("s.phase!=='首夜遗言'"),'首夜遗言不应追加请x号玩家发言')
+ assert(html.includes('chiefStar')&&html.includes('nth-child(n+7) .seat .chiefStar'),'警长头像应有左右分侧星标')
+ assert(html.includes('witchNote'),'本局记录应渲染女巫号码信息')
+ for(let n=65;n<=76;n++)assert(require('fs').statSync(__dirname+'/judge/'+n+'.mp3').size>1000,'缺少合并语音 '+n)
+ console.log('Batch-6 frontend/audio assets OK')
+}
+console.log('All batch-6 checks OK')
