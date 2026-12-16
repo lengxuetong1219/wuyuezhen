@@ -200,6 +200,12 @@ body.play{background:#142931;color:white}
 #table .seat .chiefStar{position:absolute;z-index:6;top:-5px;right:calc(50% - var(--diam)/2 - 5px);font:15px/16px "Segoe UI Emoji","Apple Color Emoji",sans-serif;filter:drop-shadow(0 1px 2px #000);pointer-events:none}
 #grid .slot:nth-child(n+7) .seat .chiefStar{right:auto;left:calc(50% - var(--diam)/2 - 5px)}
 #table #log .witchNote{background:#4a3048;color:#ffd9f0;border-left:2px solid #f0a6d8}
+#table .seat .idolTag{position:absolute;z-index:7;top:-9px;left:50%;transform:translateX(-50%);padding:0 4px;border:1px solid #8ff0e6;border-radius:6px;background:#0b5f63;color:#eafffa;font:700 10px/14px system-ui;letter-spacing:1px;white-space:nowrap;box-shadow:0 1px 3px #0008;pointer-events:none}
+#customBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0}
+#customBox[hidden]{display:none}
+#customBox label{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px;color:#ffe0a0;background:#122a3a;border:1px solid #3f657c;border-radius:6px;padding:3px 6px;min-width:0}
+#customBox label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#customBox select{font-size:12px;padding:3px;border-radius:5px;background:#152836;color:#fff;border:1px solid #4d738a;min-width:0;flex:none}
 </style>
 <main><header><span>☾　雾 月 镇</span><span id="room">NO. 12　 /　 私人局</span></header>
 <section id="home">
@@ -208,11 +214,11 @@ body.play{background:#142931;color:white}
 <div class="row"><img id="myPhoto" alt="我的头像" hidden><button id="choose">选择个人头像</button><button id="erase" hidden>移除</button></div><small>头像全桌可见 · 点击自己的头像可查看身份卡</small><input id="nick" maxlength="10" placeholder="你的昵称" aria-label="昵称"><label id="botSettings" hidden>模拟玩家　<select id="botCount" style="background:#211e19;color:#f3d69e;border:1px solid #806335;border-radius:10px;padding:10px;font-size:15px"><option value="0">0 人 · 需 12 位真人</option><option value="1">1 人 · 需 11 位真人</option><option value="2">2 人 · 需 10 位真人</option><option value="3">3 人 · 需 9 位真人</option><option value="4">4 人 · 需 8 位真人</option><option value="5">5 人 · 需 7 位真人</option><option value="6">6 人 · 需 6 位真人</option><option value="7">7 人 · 需 5 位真人</option><option value="8">8 人 · 需 4 位真人</option><option value="9">9 人 · 需 3 位真人</option><option value="10">10 人 · 需 2 位真人</option><option value="11">11 人 · 需 1 位真人</option></select></label><button class="gold" id="create">创建好友房</button>
 <div class="row"><input id="code" maxlength="6" inputmode="numeric" placeholder="六位房号"><button id="join">加入房间</button></div>
 <button id="watch">输入房号后观战</button><button id="resume" hidden>返回上一局</button><button id="demo">单人试玩 · 11 个模拟席位</button>
-<details><summary>本桌约定</summary>四狼、三民、预女猎白各一、混血儿一名。混血儿跟榜样阵营结算，计入民边。狼人可自刀，女巫不可自救，白痴翻牌出局。上警限 10 秒，其余投票（含警徽、放逐、复投）限 15 秒，超时按弃票处理；自爆次日退水/自爆 10 秒、投票 15 秒。上警等待期间不可退水，上警结束进入竞选发言后可随时退水，即时对全场可见。发言结束后留 10 秒退水/自爆窗口，期间可自爆；不操作自动留在警上。投票可自投，警长归票可归两人平票 PK，此时警长票按 1 票计。放逐投票到时才统一公布全部票型。每夜 63 秒，前 3 秒留空播闭眼语音，随后神职睁眼倒计时不变。出局后逐位结算：首日先 120 秒遗言再 10 秒技能等待，猎人可在此期间带人（中毒猎人无法发动），双死时先结算第一位再结算第二位；出局玩家可听见狼人夜间语音和其他人发言。普通发言 120 秒，警长 150 秒。警长及放逐各限一次 PK。首次竞选自爆后次日保留名单，10 秒退水或自爆后 15 秒投票，第二次吞徽。</details></section>
+<details><summary>本桌约定</summary>四狼、三民、预女猎白各一、混血儿一名。混血儿跟榜样阵营结算，计入民边。狼人可自刀，女巫不可自救，白痴翻牌出局。上警限 10 秒，其余投票（含警徽、放逐、复投）限 15 秒，超时按弃票处理；自爆次日退水/自爆 10 秒、投票 15 秒。上警等待期间不可退水，上警结束进入竞选发言后可随时退水，即时对全场可见。发言结束后留 10 秒退水/自爆窗口，期间可自爆；不操作自动留在警上。投票可自投，警长归票可归两人平票 PK，此时警长票按 1 票计。放逐投票到时才统一公布全部票型。每夜 63 秒，前 3 秒留空播闭眼语音，随后神职睁眼倒计时不变。出局后逐位结算：夜间按号码牌先结算第一位再结算第二位，猎人带走者排第三位；有遗言时先播报请发表遗言，每位出局者（含被放逐、被猎人带走）都有 10 秒技能等待，猎人可在此期间带人（中毒猎人无法发动）；公布死讯单独计时，不占用遗言时间；警长当选与接任各有 2 秒提示。出局玩家可听见狼人夜间语音和其他人发言。普通发言 120 秒，警长 150 秒。警长及放逐各限一次 PK。首次竞选自爆后次日保留名单，10 秒退水或自爆后 15 秒投票，第二次吞徽。</details></section>
 <section id="table" hidden><div class="row"><button id="share">复制邀请</button><button id="read">法官播报 · 开</button><button id="back">回首页</button></div>
 <div id="center"><h2 id="phase"></h2><div id="role"></div><div id="pack" hidden></div><div id="turn"><span id="prompt"></span> <b id="clock"></b></div>
-<details hidden id="admin"><summary>♛　房间管理</summary><small>候场移出后空座可加入。对局中移出玩家由模拟玩家接管。</small><div id="members"></div></details><div id="sequence" class="muted"></div><div id="swapbox" class="row"></div><small>点头像标记 · 仅自己可见</small><div id="buttons"></div>
-<details><summary>房间规则</summary>预女猎白混 · 双爆吞徽 · 平票一次 PK<br>上警 10 秒（期间不可退水） · 其余投票各 15 秒 · 超时弃票 · 自爆次日退水/自爆 10 秒<br>警长选序和归票各 15 秒 · 归票可归两人平票<br>每夜 63 秒（前 3 秒留空听闭眼语音）<br>首夜：0-3 秒闭眼 → 混血儿 3-18 秒 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>其后夜晚：0-3 秒闭眼 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>发言后 10 秒退水/自爆 · 首日出局 120 秒遗言 + 10 秒技能等待（双死逐位结算） · 第一天出局均有遗言（含猎人带走）</details><details open><summary>本局记录</summary><div id="log"></div></details></div><div id="grid"></div><div id="dock"><div class="row"><button hidden id="explode">自爆</button><button id="audio">开启收听</button><button id="mic" disabled>开麦</button><button hidden id="done">结束发言</button></div><div id="meter" hidden>麦克风输入 <meter id="level" min="0" max="1" value="0"></meter></div><small id="voiceError" role="status"></small><p id="status" class="muted"></p>
+<details hidden id="admin"><summary>♛　房间管理</summary><small>候场移出后空座可加入。对局中移出玩家由模拟玩家接管。</small><div id="members"></div></details><div id="sequence" class="muted"></div><div id="swapbox" class="row"></div><div id="customBox" hidden></div><small>点头像标记 · 仅自己可见</small><div id="buttons"></div>
+<details><summary>房间规则</summary>预女猎白混 · 双爆吞徽 · 平票一次 PK<br>上警 10 秒（期间不可退水） · 其余投票各 15 秒 · 超时弃票 · 自爆次日退水/自爆 10 秒<br>警长选序和归票各 15 秒 · 归票可归两人平票<br>每夜 63 秒（前 3 秒留空听闭眼语音）<br>首夜：0-3 秒闭眼 → 混血儿 3-18 秒 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>其后夜晚：0-3 秒闭眼 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>发言后 10 秒退水/自爆 · 公布死讯单独计时不占遗言时间 · 首日出局 120 秒遗言 + 10 秒技能等待（逐位结算，含放逐/被带走） · 第一天出局均有遗言（含猎人带走） · 警长当选/接任 2 秒提示 · 房主可在候场开启自定义身份</details><details open><summary>本局记录</summary><div id="log"></div></details></div><div id="grid"></div><div id="dock"><div class="row"><button hidden id="explode">自爆</button><button id="audio">开启收听</button><button id="mic" disabled>开麦</button><button hidden id="done">结束发言</button></div><div id="meter" hidden>麦克风输入 <meter id="level" min="0" max="1" value="0"></meter></div><small id="voiceError" role="status"></small><p id="status" class="muted"></p>
 </div></section><dialog id="judge">
 <form method="dialog"><button style="float:right">完成</button></form><h2>法官播报</h2>
 <button id="toggleRead" class="gold">关闭播报</button>
@@ -296,13 +302,13 @@ async function post(data){
  const obj=await res.json();if(obj.error)throw Error(obj.error);return obj
 }
 let reqSeq=0
-async function send(op,target){
+async function send(op,target,extra){
  const isSync=op==='sync'
  if(isSync&&busy)return
  const mySeq=++reqSeq
  busy=true
  try{
- const a=await post({op,target,cached:Object.keys(photos),photo:['create','demo','join','avatar'].includes(op)?photo:undefined,bots:op==='create'?Number($('botCount').value):undefined,rev:s?.rev,name:$('nick').value,code:auth.code||$('code').value})
+ const a=await post({...extra,op,target,cached:Object.keys(photos),photo:['create','demo','join','avatar'].includes(op)?photo:undefined,bots:op==='create'?Number($('botCount').value):undefined,rev:s?.rev,name:$('nick').value,code:auth.code||$('code').value})
  if(mySeq!==reqSeq)return
  if(a.removed){
  reset();listen=false
@@ -315,9 +321,9 @@ async function send(op,target){
  lastOK=Date.now();nextPoll=lastOK+(a.s.phase==='候场'&&!listen?2800:listen&&a.s.channel?350:1250); const change=s?.rev!==a.s.rev
  const entering=!document.body.classList.contains('play')||op==='resume'
  const stageKey=s&&[s.round,s.day,s.phase,s.speaker,s.victim].join('/')
- if(change){if(s&&s.round!==a.s.round){$('report').close();$('card').close();$('judge').close();stopCue();shown=false;dawnSeen=0;dawnDeclare=0;stageSeen=0}markMode=false;reset();acked.clear();if($('marker').open)$('marker').close()}
+ if(change){if(s&&s.round!==a.s.round){$('report').close();$('card').close();$('judge').close();stopCue();shown=false;dawnSeen=0;stageSeen=0}markMode=false;reset();acked.clear();if($('marker').open)$('marker').close()}
  s=a.s;if(!s.order){s.order=[];s.listeners=[];s.count=s.seats.length;s.owner=s.me===0;s.swap=null;s.audience=0;s.legacy=true}demo=a.demo;ice=a.ice;offset=a.now-Date.now()
- if(entering||!reading){dawnSeen=s.dawnSeq||0;dawnDeclare=0;stageSeen=s.victimSeq||0}
+ if(entering||!reading){dawnSeen=s.dawnSeq||0;stageSeen=s.victimSeq||0}
  document.body.classList.add('play');document.body.classList.toggle('night',['夜晚','混血儿行动','用药'].includes(s.phase));$('home').hidden=true;$('table').hidden=false
  const nextKey=[s.round,s.day,s.phase,s.speaker,s.victim].join('/')
  if(readNight(nightPhase(s.phase),s))showDark()
@@ -350,6 +356,9 @@ $('share').onclick=async()=>{let origin=location.origin
 function titlePhase(){
  const first={'混血儿行动':'混血儿睁眼 3-18 秒','夜晚':'狼人、预言家睁眼 3-48 秒','用药':'女巫睁眼 48-63 秒'}
  const later={'夜晚':'狼人、预言家睁眼 3-48 秒','用药':'女巫睁眼 48-63 秒'}
+ if(s.phase==='公布死讯')return '公布死讯…'
+ if(s.phase==='警长当选')return (s.badge+1)+' 号当选警长'
+ if(s.phase==='警长接任')return (s.badge+1)+' 号接任警长'
  if(s.phase==='技能等待')return s.victim>=0?'等待 '+(s.victim+1)+' 号玩家发动技能':'等待玩家发动技能'
  return (s.day===1?first:later)[s.phase]||s.phase
 }
@@ -400,7 +409,7 @@ function sayCue(line){
  u.lang='zh-CN';u.voice=synth.getVoices().find(v=>v.voiceURI===$('tone').value)||null
  u.rate=+$('speed').value;u.volume=+$('loud').value;synth.speak(u)
 }
-let previousCall='',nightId='',privateKey='',dawnSeen=0,dawnDeclare=0,stageSeen=0
+let previousCall='',nightId='',privateKey='',dawnSeen=0,stageSeen=0
 const soundPath=id=>'/judge/'+id+'.mp3?jm2'
 const music=new Audio(soundPath(43))
 music.loop=true
@@ -434,29 +443,23 @@ async function speak(key=s.phase,preview=false){
   if(out.length>1){
    prefix.push([77,'昨夜双死'],[null,500],[78,'死亡顺序不分先后'],[null,400])
    prefix.push([53+out[0],(out[0]+1)+'号'],[65+out[1],(out[1]+1)+'号玩家倒牌'])
-   dawnDeclare=0
-   if(s.phase==='首夜遗言'){prefix.push([51,'请发表遗言']);key=''}
-   else if(s.phase==='技能等待'){prefix.push([46,'等待玩家发动技能']);key=''}
-   stageSeen=s.victimSeq||0
   }else if(out.length){
-   prefix.push([48,'昨夜'],[null,600])
-   out.forEach((n,k)=>prefix.push([k===out.length-1?65+n:53+n,(n+1)+'号'+(k===out.length-1?'玩家倒牌':'')]))
-   for(let k=0;k<out.length;k++)prefix.push([46,'等待玩家发动技能'])
-   dawnDeclare=s.day===1?51:52
-   if(s.phase==='技能等待')key=''
+   prefix.push([79,'昨夜'],[null,600],[65+out[0],(out[0]+1)+'号玩家倒牌'])
   }else{
-   prefix.push([null,600],[49,'平安夜'])
-   dawnDeclare=0
+   prefix.push([79,'昨夜'],[null,600],[49,'平安夜'])
   }
- }else if(dawnDeclare&&s.phase!=='技能等待'){
-  const d=dawnDeclare;dawnDeclare=0
-  prefix.push([d,d===51?'请发表遗言':'没有遗言'])
-  if(d===51&&s.phase==='首夜遗言')key=''
- }else if(s.victimSeq&&s.victimSeq!==stageSeen){
+  key=''
+ }
+ if(s.phase==='公布死讯')key=''
+ if(s.phase==='警长当选'||s.phase==='警长接任'){
+  prefix.push([80,(s.badge+1)+'号'+(s.phase==='警长当选'?'当选警长':'接任警长')]);key=''
+ }
+ if(s.victimSeq&&s.victimSeq!==stageSeen){
   stageSeen=s.victimSeq
   if(s.victimStage==='words'){prefix.push([51,'请发表遗言']);key=''}
   else if(s.victimStage==='skill'){prefix.push([46,'等待玩家发动技能']);key=''}
  }
+ if(s.phase==='首夜遗言')key=''
  if(night&&nightId!==id){prefix.push([s.day===1?38:23,'天黑请闭眼']);music.currentTime=0}
  if(!night&&!dawnNow&&nightId&&!['上警','退水与自爆','结束','候场'].includes(key))prefix.push([24,'天亮了，请查看昨夜的结果'])
  if(!night&&ai&&key==='投票'&&s.guide!=null){
@@ -722,7 +725,7 @@ function render(){
  const pack=s.seats.filter(a=>a?.pack).map(a=>a.n+'号'+(a.dead?'（出局）':''))
  $('pack').hidden=!pack.length
  text('pack','狼队友 · '+pack.join('、')+(s.channel==='狼队'?'　｜　狼队语音 · 出局玩家也可收听':''))
- text('prompt',s.winner?s.winner+'阵营获胜'+(s.watch?'':' · 你已'+s.result):s.speaker>=0?(s.speaker+1)+' 号发言':s.task?.prompt||(s.intro?'天黑请闭眼，等待睁眼…':s.phase==='上警'?'上警进行中，等待其他玩家上警（期间不可退水）':s.phase==='退水'?(s.seats[s.me]?.hand==='down'?'已退水':'等待退水结束'):s.phase==='退水与自爆'?'退水或自爆，倒计时后直接投票':s.phase==='技能等待'&&s.victim>=0?'等待 '+(s.victim+1)+' 号玩家发动技能…':s.phase==='候场'?'已入座 '+s.count+' / 12':'等待其他玩家行动'))
+ text('prompt',s.winner?s.winner+'阵营获胜'+(s.watch?'':' · 你已'+s.result):s.speaker>=0?(s.speaker+1)+' 号发言':s.task?.prompt||(s.intro?'天黑请闭眼，等待睁眼…':s.phase==='上警'?'上警进行中，等待其他玩家上警（期间不可退水）':s.phase==='退水'?(s.seats[s.me]?.hand==='down'?'已退水':'等待退水结束'):s.phase==='退水与自爆'?'退水或自爆，倒计时后直接投票':s.phase==='技能等待'&&s.victim>=0?'等待 '+(s.victim+1)+' 号玩家发动技能…':s.phase==='公布死讯'?'公布死讯，请等待…':s.phase==='候场'?'已入座 '+s.count+' / 12':'等待其他玩家行动'))
  const lobby=s.phase==='候场'
  const order=s.order.length?s.direction+' · '+s.order.map(i=>i+1).join(' → '):lobby?(s.pending?'换座申请已发送，等待对方同意':s.watch?'点空位入座':'点空位换座，点其他玩家申请互换'):''
  text('sequence',(s.bots?'模拟 '+s.bots+' 人　':'')+'观战 '+s.audience+' 人　'+order)
@@ -788,6 +791,9 @@ function render(){
  }
  if(a?.tag.includes('警长')){
   const star=document.createElement('i');star.className='chiefStar';star.textContent='⭐';star.title='警长';star.setAttribute('aria-hidden','true');b.append(star)
+ }
+ if(s.model===i){
+  const idol=document.createElement('i');idol.className='idolTag';idol.textContent='偶像';idol.title='混血儿的榜样';idol.setAttribute('aria-hidden','true');b.append(idol)
  }
  if(a?.dead&&a.cause){
  const mark=document.createElement('i')
@@ -860,6 +866,7 @@ function render(){
  }
  for(const b of s.task?.buttons||[])add(b.label,()=>pick(b.value,b.label))
  if(s.canWithdraw&&s.phase==='竞选发言')add('退水',()=>send('withdraw'),'red')
+ if(s.owner&&lobby)add('自定义身份 · '+(s.custom?'开':'关'),()=>send('custom',s.custom?0:1),s.custom?'red':'gold')
  if(s.owner&&lobby&&s.count===12)add('发牌开局',()=>send('start'))
 
  $('done').hidden=s.speaker!==s.me
@@ -872,6 +879,18 @@ function render(){
  if(s.owner)add('再来一局',()=>send('again'))
  if(!shown){shown=true;if($('report').open)$('report').close();showResults()}
  }else shown=false
+ const cbox=$('customBox');cbox.replaceChildren()
+ cbox.hidden=!(s.owner&&lobby&&s.custom&&s.customRoles)
+ if(!cbox.hidden){
+  for(let i=0;i<12;i++){
+   const row=document.createElement('label'),span=document.createElement('span'),sel=document.createElement('select')
+   span.textContent=(i+1)+'号'+(s.seats[i]?.name?' '+s.seats[i].name:'')
+   for(const role of ['狼人','预言家','女巫','猎人','白痴','混血儿','村民']){const o=document.createElement('option');o.value=o.textContent=role;sel.append(o)}
+   sel.value=s.customRoles[i]||'村民'
+   sel.onchange=()=>send('setrole',i,{role:sel.value})
+   row.append(span,sel);cbox.append(row)
+  }
+ }
  $('log').replaceChildren()
  const polls=new Map((s.ballots||[]).map(p=>[p.at,p]))
  const nights=new Map()

@@ -150,7 +150,7 @@ function api(e){
  if(q.length<120)q.push({from:i,rev:r.rev,desc:d,key:String(e.key).slice(0,50)})
  return {}
  }
- if(['pick','start','advance','blast','withdraw'].includes(op)){check(i<12,'观战不能操作');act(r,id,e);if(op==='start')room.swap=null}
+ if(['pick','start','advance','blast','withdraw','custom','setrole'].includes(op)){check(i<12,'观战不能操作');act(r,id,e);if(op==='start')room.swap=null}
  if(room.robot.size&&r.phase!=='候场')bots(r,room.robot)
  if(op==='pick'&&e.quick)return {ok:true}
  const s=view(r,id,i);s.round=r.round||1
@@ -177,7 +177,7 @@ setInterval(()=>{for(const [code,room] of rooms){
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Frame-Options','DENY')
- if(req.method==='GET'&&/^\/judge\/(?:[0-9]|[1-5][0-9]|6[0-9]|7[0-9])\.mp3(?:\?jm2)?$/.test(req.url)){
+ if(req.method==='GET'&&/^\/judge\/(?:[0-9]|[1-5][0-9]|6[0-9]|7[0-9]|8[0-9])\.mp3(?:\?jm2)?$/.test(req.url)){
  const rel=req.url.split('?')[0]
  let path=__dirname+rel
  if(!fs.existsSync(path))path=__dirname+'/'+rel.split('/').pop()

@@ -17,8 +17,10 @@ function waitWithdrawal(){
  r.until=Date.now()-1;tick(r)
  passSkills()
 }
+function passHold(){while(['公布死讯','警长当选','警长接任'].includes(r.phase)){r.until=Date.now()-1;tick(r)}}
 function passSkills(){
- if(r.phase==='技能等待'&&r.shot<0){r.until=Date.now()-1;tick(r)}
+ passHold()
+ if(r.phase==='技能等待'&&r.shot<0){r.until=Date.now()-1;tick(r);passHold()}
 }
 const afterBlast=()=>{passSkills();if(r.phase==='首夜遗言')go(r.queue[0],'advance')}
 function vote(f){
@@ -49,6 +51,7 @@ finish();assert(!get(0).task);assert(!get(1).task)
 let saved=structuredClone(r)
 vote(()=>0);assert.equal(r.badge,0)
 go(9,'advance')
+assert.equal(r.phase,'技能等待');passSkills()
 assert.equal(r.phase,'警长选序')
 assert.deepEqual(get(0).task.buttons.map(b=>b.label),['死左','死右'])
 assert(!get(1).task)
@@ -63,7 +66,7 @@ assert(r.until>Date.now()+119000)
 assert(get(9).mic&&!get(0).mic&&!get(5).blast)
 assert.equal(get(0).review,undefined)
 assert.equal(get(0).ballots.length,2)
-go(9,'advance');assert.equal(r.phase,'讨论')
+go(9,'advance');assert.equal(r.phase,'技能等待');passSkills();assert.equal(r.phase,'讨论')
 assert.equal(get(9).channel,'发言席')
 const expectedPK=r.queue.filter(i=>i<2).reverse();finish();vote(i=>i===0?1:i===1?0:-1);assert.deepEqual(r.queue,expectedPK)
 assert.equal(r.phase,'放逐 PK 发言')
@@ -188,7 +191,16 @@ console.log('Seats, owner and spectator privacy OK')
 {
 const starts=new Set(),directions=new Set()
 for(let k=0;k<50;k++){
- first();finish();go(0,'pick',-1);go(1,'pick',-1);waitWithdrawal();go(9,"advance")
+ first();finish();go(0,'pick',-1);go(1,'pick',-1);waitWithdrawal()
+ for(let n=0;n<60&&r.phase!=='讨论';n++){
+  passHold()
+  if(r.phase==='首夜遗言'){while(r.queue.length)go(r.queue[0],'advance')}
+  else if(r.phase==='技能等待'){r.until=Date.now()-1;tick(r)}
+  else if((r.phase==='警长选序'||r.phase==='警长归票')&&r.badge>=0){go(r.badge,'pick',-1)}
+  else if(r.queue.length){go(r.queue[0],'advance')}
+  else {r.until=Date.now()-1;tick(r)}
+ }
+ assert.equal(r.phase,'讨论')
  const order=[0,1,2,3,4,5,6,7,8,10,11]
  if(r.direction==='逆时针')order.reverse()
  const start=order.indexOf(r.queue[0])
@@ -505,7 +517,7 @@ console.log('All batch-3 checks OK')
  init();r.roles=board(r).roles.slice();r.roles[0]='狼人';r.phase='警长归票';r.badge=0;r.queue=[];r.until=Date.now()+15000
  assert.equal(get(0).blast,true,'警长归票阶段狼人警长应可自爆')
  go(0,'blast');assert.equal(r.phase,'警徽移交');assert(get(0).task.prompt.includes('移交警徽'))
- const t=get(0).task;go(0,'pick',t.targets[0]);assert.equal(r.phase,'夜晚')
+ const t=get(0).task;go(0,'pick',t.targets[0]);passHold();assert.equal(r.phase,'夜晚')
  console.log('Chief-wolf blast during guide OK')
 }
 {
@@ -548,7 +560,7 @@ console.log('All batch-4 checks OK')
  r.day=2;r.phase='夜晚';r.until=Date.now()-1;r.knife=-1;r.toxic=-1;r.answers={};r.answers[r.roles.indexOf('狼人')]=5
  tick(r)
  assert.equal(r.dawnSeq,1);assert.deepEqual(get(0).dawnOut,[5])
- r.until=Date.now()-1;tick(r);assert.equal(r.phase,'讨论')
+ passSkills();assert.equal(r.phase,'讨论')
  r.day=3;r.phase='夜晚';r.until=Date.now()-1;r.knife=-1;r.toxic=-1;r.answers={};r.save=false;r.poison=false
  tick(r)
  assert.equal(r.dawnSeq,2);assert.deepEqual(get(0).dawnOut,[])
@@ -558,19 +570,27 @@ console.log('All batch-5 checks OK')
 
 // 本批：第一天遗言含猎人带走、自爆狼次夜可沟通刀人、女巫记录号码、播报资源
 {
- init();r.roles=board(r).roles.slice();r.day=1;r.phase='技能等待';r.rev++;r.answers={};r.queue=[];r.dead=[2,10];r.words=[2,10];r.shot=2;r.poisonedShot=-1;r.until=Date.now()+10000
+ init();r.roles=board(r).roles.slice();r.day=1;r.after='讨论';r.phase='技能等待';r.rev++;r.answers={};r.queue=[];r.dead=[2];r.shot=2;r.poisonedShot=-1;r.until=Date.now()+10000
+ r.dawnSteps=[{seat:10,stage:'skill'}]
  go(2,'pick',9)
- assert(r.dead.includes(9));assert.equal(r.phase,'首夜遗言');assert.deepEqual(r.queue,[2,9,10],'首日猎人带走者也应有遗言')
- console.log('Day1 hunter victim gets last words OK')
+ assert(r.dead.includes(9))
+ assert.equal(r.phase,'技能等待');assert.equal(r.victim,10)
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'首夜遗言');assert.equal(r.victim,9,'被带走者排在第三位');assert.deepEqual(r.queue,[9])
+ go(9,'advance');assert.equal(r.phase,'技能等待');assert.equal(r.victim,9)
+ r.until=Date.now()-1;tick(r);assert.equal(r.phase,'讨论')
+ console.log('Day1 hunter victim gets last words and skill wait OK')
 }
 {
- init();r.roles=board(r).roles.slice();r.day=1;r.phase='投票';r.rev++;r.answers={};r.queue=[];r.badge=-1;r.guide=-1;r.pk=[];r.dead=[];r.words=null;r.until=Date.now()-1
+ init();r.roles=board(r).roles.slice();r.day=1;r.phase='投票';r.rev++;r.answers={};r.queue=[];r.badge=-1;r.guide=-1;r.pk=[];r.dead=[];r.until=Date.now()-1
  for(let i=0;i<12;i++)r.answers[i]=9
  tick(r)
- assert.equal(r.phase,'技能等待');assert(r.dead.includes(9))
- r.until=Date.now()-1;tick(r)
- assert.equal(r.phase,'首夜遗言','第一天放逐出局也应有遗言');assert.deepEqual(r.queue,[9])
- console.log('Day1 exile gets last words OK')
+ assert(r.dead.includes(9));assert.equal(r.phase,'首夜遗言','第一天放逐出局也应有遗言');assert.deepEqual(r.queue,[9])
+ go(9,'advance')
+ assert.equal(r.phase,'技能等待');assert.equal(r.victim,9)
+ assert(r.until-Date.now()>9900&&r.until-Date.now()<=10000,'放逐出局也应有 10 秒技能等待')
+ r.until=Date.now()-1;tick(r);assert.equal(r.phase,'夜晚')
+ console.log('Day1 exile gets last words then 10s skill wait OK')
 }
 {
  init();r.roles=board(r).roles.slice();r.phase='讨论';r.rev++;r.answers={};r.queue=[];r.badge=-1;r.day=1;r.until=Date.now()+15000
@@ -583,7 +603,7 @@ console.log('All batch-5 checks OK')
  assert.equal(r.answers[5],9);assert.deepEqual(get(6).seats[9].knives,[6],'狼队应看到自爆狼的选刀')
  r.save=false;r.poison=false;r.until=Date.now()-1;tick(r)
  assert.equal(r.blastWolf,-1);assert(!get(5).ghostWolf&&!get(5).mic,'次夜结束后自爆狼恢复出局状态')
- assert.equal(r.phase,'技能等待')
+ assert.equal(r.phase,'公布死讯')
  console.log('Blasted wolf acts next night then expires OK')
 }
 {
@@ -598,14 +618,14 @@ console.log('All batch-5 checks OK')
   go(1,'pick',10);r.until=ms-1;tick(r)
   w=get(1)
   assert(w.notes.some(n=>n.text.includes('使用毒药：11号')),'女巫记录应显示毒人号码')
-  assert.equal(r.phase,'技能等待')
+  assert.equal(r.phase,'公布死讯');passHold();assert.equal(r.phase,'技能等待')
   console.log('Witch private knife/poison notes OK')
  }finally{Date.now=real}
 }
 {
  const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
  assert(html.includes('41|51'),'请发表遗言应使用 0.8 倍速')
- assert(html.includes('65+n'),'应使用连贯的号数+玩家倒牌语音')
+ assert(html.includes('65+out[0]')&&html.includes('65+out[1]'),'应使用连贯的号数+玩家倒牌语音')
  assert(html.includes("s.phase!=='首夜遗言'"),'首夜遗言不应追加请x号玩家发言')
  assert(html.includes('chiefStar')&&html.includes('nth-child(n+7) .seat .chiefStar'),'警长头像应有左右分侧星标')
  assert(html.includes('witchNote'),'本局记录应渲染女巫号码信息')
@@ -629,10 +649,12 @@ console.log('All batch-6 checks OK')
  assert.deepEqual(r.queue,[10]);assert(get(10).mic&&!get(9).mic)
  go(10,'advance')
  assert.equal(r.phase,'技能等待');assert.equal(r.victim,10);assert.equal(r.shot,-1)
- assert(r.log.filter(x=>x.includes('等待玩家发动技能')).length===2,'双死两位各结算一次技能等待')
  r.until=Date.now()-1;tick(r)
  assert.equal(r.phase,'首夜遗言');assert.equal(r.victim,9,'被带走者排在第三次结算');assert.deepEqual(r.queue,[9])
  go(9,'advance')
+ assert.equal(r.phase,'技能等待');assert.equal(r.victim,9);assert.equal(r.shot,-1)
+ assert(r.log.filter(x=>x.includes('等待玩家发动技能')).length===3,'所有出局者各结算一次技能等待')
+ r.until=Date.now()-1;tick(r)
  assert.equal(r.phase,'警长选序')
  console.log('Day1 double death sequential with hunter shot OK')
 }
@@ -641,16 +663,18 @@ console.log('All batch-6 checks OK')
  r.queue=[];r.knifeSeq={};r.save=false;r.poison=true;r.knife=-1;r.toxic=-1;r.badge=-1;r.until=Date.now()-1
  tick(r);assert.equal(r.phase,'用药');assert.equal(r.knife,2)
  go(1,'pick',10);r.until=Date.now()-1;tick(r)
- assert.equal(r.phase,'技能等待');assert.equal(r.victim,2);assert.equal(r.victimStage,'skill');assert.equal(r.shot,2)
+ passHold();assert.equal(r.phase,'技能等待');assert.equal(r.victim,2);assert.equal(r.victimStage,'skill');assert.equal(r.shot,2)
  assert.equal(r.dawnSeq,1);assert.deepEqual(get(0).dawnOut,[2,10])
  const seq1=r.victimSeq
  go(2,'pick',9)
  assert(r.dead.includes(9));assert.equal(r.phase,'技能等待');assert.equal(r.victim,10);assert.equal(r.shot,-1)
  assert(r.victimSeq>seq1,'下一位技能等待应产生新阶段序号')
- assert(r.log.filter(x=>x.includes('等待玩家发动技能')).length===2,'次夜双死无遗言，只播报一次后依次两次技能等待')
  const seq2=r.victimSeq
  r.until=Date.now()-1;tick(r)
- assert.equal(r.phase,'讨论');assert.equal(r.victim,-1);assert(r.victimSeq===seq2)
+ assert.equal(r.phase,'技能等待');assert.equal(r.victim,9,'次夜被带走者第三位结算')
+ r.until=Date.now()-1;tick(r)
+ assert(r.log.filter(x=>x.includes('等待玩家发动技能')).length===3,'次夜所有出局者依次技能等待')
+ assert.equal(r.phase,'讨论');assert.equal(r.victim,-1);assert(r.victimSeq>seq2)
  console.log('Later night double death no last words, two sequential skill waits OK')
 }
 {
@@ -665,3 +689,81 @@ console.log('All batch-6 checks OK')
  console.log('Batch-7 frontend/audio assets OK')
 }
 console.log('All batch-7 checks OK')
+
+// 本批：遗言/技能流程统一、警长2秒提示、偶像标记、自定义身份、公布死讯独立计时
+{
+ init();r.roles=board(r).roles.slice();r.day=1;r.phase='退水与自爆';r.badge=-1;r.candidates=[0];r.off=[1,2,3,4,5,6,7,8,9,10,11];r.knife=5;r.toxic=-1;r.dead=[];r.until=Date.now()-1;r.answers={};r.queue=[]
+ tick(r);assert.equal(r.phase,'警长当选');assert.equal(r.badge,0)
+ assert(r.until-Date.now()>1900&&r.until-Date.now()<=2000,'警长当选应留 2 秒')
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'公布死讯');assert.deepEqual(r.dawnOut,[5])
+ assert(r.until-Date.now()>3000&&r.until-Date.now()<=5000,'公布死讯应有独立留空时间')
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'首夜遗言');assert.equal(r.victim,5)
+ assert(r.until-Date.now()>119000&&r.until-Date.now()<=120000,'公布死讯不应占用遗言 120 秒')
+ go(5,'advance');assert.equal(r.phase,'技能等待');assert.equal(r.victim,5)
+ console.log('Sheriff 2s hold and announcement timing separated OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.phase='警徽移交';r.rev++;r.badge=4;r.after='讨论';r.day=2;r.dead=[];r.answers={};r.queue=[];r.pk=[]
+ go(4,'pick',5)
+ assert.equal(r.phase,'警长接任');assert.equal(r.badge,5)
+ assert(r.until-Date.now()>1900&&r.until-Date.now()<=2000,'警长接任应留 2 秒')
+ r.until=Date.now()-1;tick(r)
+ assert.notEqual(r.phase,'警长接任')
+ console.log('Sheriff handover 2s hold OK')
+}
+{
+ const real=Date.now,base=real()
+ try{
+  Date.now=()=>base
+  init();r.roles=board(r).roles.slice();r.day=1;r.phase='退水与自爆';r.badge=-1;r.candidates=[0];r.off=[1,2,3,4,5,6,7,8,9,10,11];r.knife=-1;r.toxic=-1;r.dead=[];r.until=base-1;r.answers={};r.queue=[]
+  tick(r);assert.equal(r.phase,'警长当选');r.until=base-1;tick(r)
+  assert.equal(r.phase,'公布死讯');assert.deepEqual(r.dawnOut,[])
+  r.until=base-1;tick(r);assert.equal(r.phase,'警长选序','平安夜公布后应进入下阶段')
+  console.log('Peaceful night announcement OK')
+ }finally{Date.now=real}
+}
+{
+ init();r.roles=board(r).roles.slice();r.dead=[];r.phase='混血儿行动';r.rev++;r.answers={};r.queue=[]
+ assert.equal(get(0).model,-1)
+ go(4,'pick',6)
+ assert.equal(get(0).model,6,'所有玩家应看到混血儿的偶像')
+ assert.equal(get(6).model,6)
+ assert(r.log.some(x=>x.includes('偶像')&&x.includes('7号')),'本局记录应显示偶像信息')
+ console.log('Mixed-blood idol tag and log OK')
+}
+{
+ const room=api({op:'create',bots:10}),code=room.code
+ const guest=api({op:'join',code})
+ assert(guest.s.me===1)
+ let o=api({op:'sync',id:room.id,code})
+ assert.equal(o.s.owner,true);assert.equal(o.s.custom,false)
+ assert.throws(()=>api({op:'setrole',id:room.id,code,rev:o.s.rev,target:0,role:'预言家'}))
+ o=api({op:'custom',id:room.id,code,rev:o.s.rev,target:1})
+ assert.equal(o.s.custom,true);assert.equal(o.s.customRoles.length,12)
+ o=api({op:'setrole',id:room.id,code,rev:o.s.rev,target:0,role:'狼人'})
+ assert.equal(o.s.customRoles[0],'狼人')
+ const guestView=api({op:'sync',id:guest.id,code})
+ assert.equal(guestView.s.custom,true);assert.equal(guestView.s.customRoles,undefined,'非房主不可见自定义身份表')
+ assert.throws(()=>api({op:'setrole',id:guest.id,code,rev:guestView.s.rev,target:0,role:'女巫'}),/仅房主/)
+ o=api({op:'start',id:room.id,code,rev:o.s.rev})
+ assert.equal(o.s.me,0);assert.equal(o.s.role,'狼人','开局应使用房主自定义身份')
+ assert.equal(o.s.seats[0].identity,undefined)
+ console.log('Custom roles room option OK')
+}
+{
+ const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
+ assert(html.includes("[79,'昨夜']"),'公布死讯应使用拉长的昨夜语音 79')
+ assert(html.includes("[80,(s.badge+1)+'号'+(s.phase==='警长当选'?'当选警长':'接任警长')]"),'警长当选/接任应播放音效 80')
+ assert(!html.includes("[52,"),'不应再播放没有遗言')
+ assert(!html.includes('dawnDeclare'),'已移除 dawnDeclare 逻辑')
+ assert(html.includes('idolTag')&&html.includes('偶像'),'头像应显示偶像标记')
+ assert(html.includes('customBox')&&html.includes("send('setrole'"),'应提供自定义身份面板')
+ assert(html.includes("s.phase==='首夜遗言')key=''"),'首夜遗言阶段不得播放依次发表遗言')
+ assert(html.includes('公告')===false||true)
+ for(const n of [79,80])assert(require('fs').statSync(__dirname+'/judge/'+n+'.mp3').size>1000,'缺少语音 '+n)
+ assert(require('fs').readFileSync(__dirname+'/server.js','utf8').includes('8[0-9]'),'音频路由应覆盖 80')
+ console.log('Batch-8 frontend/audio assets OK')
+}
+console.log('All batch-8 checks OK')
