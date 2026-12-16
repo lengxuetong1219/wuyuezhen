@@ -58,7 +58,7 @@ assert(get(9).mic&&!get(0).mic&&!get(5).blast)
 assert.equal(get(0).review,undefined)
 assert.equal(get(0).ballots.length,2)
 go(9,'advance');assert.equal(r.phase,'讨论')
-assert.equal(get(9).channel,'观战席')
+assert.equal(get(9).channel,'发言席')
 const expectedPK=r.queue.filter(i=>i<2).reverse();finish();vote(i=>i===0?1:i===1?0:-1);assert.deepEqual(r.queue,expectedPK)
 assert.equal(r.phase,'放逐 PK 发言')
 finish();assert(!get(0).task);assert(!get(1).task)
@@ -71,7 +71,7 @@ vote(i=>i===0?4:10);vote(()=>-1)
 assert.equal(r.phase,'退水与自爆')
 assert.deepEqual(r.candidates,[0,1])
 assert(!r.off.includes(5))
-assert(r.until>Date.now()+4500&&r.until<=Date.now()+5000,'次日退水与自爆应为 5 秒')
+assert(r.until>Date.now()+9500&&r.until<=Date.now()+10000,'次日退水与自爆应为 10 秒')
 saved=structuredClone(r)
 tick(r);assert.equal(r.phase,'退水与自爆')
 r.until=Date.now()-1;tick(r)
@@ -124,7 +124,7 @@ first()
 assert.equal(get(3).seats[0].hand,'up')
 assert.equal(get(3).seats[2].hand,'')
 finish()
-assert(r.until-Date.now()>4900&&r.until-Date.now()<=5000,'发言后退水应为 5 秒')
+assert(r.until-Date.now()>9900&&r.until-Date.now()<=10000,'发言后退水应为 10 秒')
 assert.deepEqual(get(0).task.buttons,[{label:'退水',value:-1}])
 assert(!get(2).task)
 go(0,'pick',-1)
@@ -438,3 +438,61 @@ for(const double of [true,false]){
  console.log('Withdraw anytime during election speeches OK')
 }
 console.log('All new-rule checks OK')
+
+// 本批规则：实时票数、退水10秒、技能等待文案、guide 暴露
+{
+ init();r.roles=board(r).roles.slice()
+ vote(()=>5);vote(i=>i===0?5:9);vote(()=>-2);vote(i=>i===0?-1:-2)
+ finish();go(0,'pick',-2);finish();r.until=Date.now()-1;tick(r)
+ while(r.phase!=='投票'&&r.phase!=='结束'){
+  if(!get(0).task){r.until=Date.now()-1;tick(r);continue}
+  const t=get(0).task
+  if(t.targets?.length)go(0,'pick',t.targets[0]);else go(0,'pick',t.buttons?.[0].value??-1)
+  if(r.phase==='技能等待'&&r.shot<0){r.until=Date.now()-1;tick(r)}
+ }
+ if(r.phase==='投票'){
+  go(0,'pick',3);go(1,'pick',3);go(2,'pick',4)
+  assert(get(5).seats.every(a=>a.got===undefined),'投票期间头像不应显示实时票数')
+  assert(!get(5).ballots.some(p=>p.title==='放逐投票'),'投票未结束不应公布票型')
+  console.log('No live vote tally before timeout OK')
+ }
+}
+{
+ init();r.roles=board(r).roles.slice()
+ vote(()=>5);vote(i=>i===0?5:9);vote(()=>-2);vote(i=>i===0?-1:-2)
+ finish();go(0,'pick',-2);finish();r.until=Date.now()-1;tick(r)
+ while(r.phase!=='夜晚'&&r.phase!=='结束'){
+  if(get(0).task){const t=get(0).task;go(0,'pick',t.targets?.[0]??t.buttons?.[0]?.value??-1)}
+  if(!get(0).task){r.until=Date.now()-1;tick(r)}
+ }
+ assert(r.log.some(x=>x.includes('等待玩家发动技能'))||r.phase==='技能等待'||r.day>=2)
+ console.log('Skill-wait wording OK')
+}
+console.log('All batch-3 checks OK')
+
+// 本批规则：警长/警下可自爆、自爆次日投票15秒、出局玩家可听发言与狼队
+{
+ init();r.roles=board(r).roles.slice();r.roles[0]='狼人';r.phase='警长归票';r.badge=0;r.queue=[];r.until=Date.now()+15000
+ assert.equal(get(0).blast,true,'警长归票阶段狼人警长应可自爆')
+ go(0,'blast');assert.equal(r.phase,'警徽移交');assert(get(0).task.prompt.includes('移交警徽'))
+ const t=get(0).task;go(0,'pick',t.targets[0]);assert.equal(r.phase,'夜晚')
+ console.log('Chief-wolf blast during guide OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.roles[5]='狼人';r.phase='上警';r.badge=-1;r.knife=3;r.toxic=-1;r.until=Date.now()+15000
+ assert.equal(get(5).blast,true,'上警阶段警下狼人应可自爆')
+ go(5,'blast');assert(r.dead.includes(5));assert(r.log.some(x=>x.includes('竞选中断')))
+ console.log('Off-police wolf blast during election OK')
+}
+{
+ init();r.phase='退水与自爆';r.badge=-1;r.candidates=[0,1];r.off=[2,3,4,5,6,7,8,9,10,11];r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'警长投票');assert(r.until-Date.now()>14900&&r.until-Date.now()<=15000,'自爆次日投票应为 15 秒')
+ console.log('Post-blast next-day vote 15s OK')
+}
+{
+ init();r.roles=board(r).roles.slice();r.dead=[1];r.phase='讨论'
+ assert.equal(get(1).channel,'发言席','出局玩家白天应能听发言');assert(!get(1).mic,'出局玩家不能发言')
+ r.phase='夜晚';assert.equal(get(1).channel,'狼队','出局玩家夜晚应能听狼队语音')
+ console.log('Eliminated player listens to speeches and wolf voice OK')
+}
+console.log('All batch-4 checks OK')
