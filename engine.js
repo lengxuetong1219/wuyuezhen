@@ -250,7 +250,7 @@ function enterDawnStep(r){
 function deaths(r,list,after,night=after==='讨论',skill=true){
  r.after=after
  const out=[...new Set(list.filter(i=>i>=0&&!r.dead.includes(i)))]
- if(night)r.dawnOut=out.slice()
+ if(night)r.dawnOut=out.slice().sort((a,b)=>a-b)
  const steps=night&&after==='讨论'&&out.length>1
  if(steps)r.words=null
  else lastWords(r,...out)
@@ -324,7 +324,7 @@ function resolve(r){
  record(r,v>=0?'猎人带走':'不开枪',r.shot,v)
  if(v>=0){
   ;(r.causes??={})[v]='猎人带走';r.dead.push(v);r.log.push('猎人带走'+seat(v))
-  if(r.dawnSteps){if(r.day===1)r.dawnSteps.unshift({seat:v,stage:'words'})}
+  if(r.dawnSteps){if(r.day===1)r.dawnSteps.push({seat:v,stage:'words'})}
   else lastWords(r,v)
  }
  if(r.dawnSteps)return enterDawnStep(r)
