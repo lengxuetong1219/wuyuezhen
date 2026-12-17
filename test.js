@@ -945,12 +945,14 @@ console.log('All batch-11 checks OK')
  assert(!html.includes("[14,'警长归票"),'不应再播放警长归票 X 号语音')
  assert(!html.includes('revealTag'),'翻牌不再新增文字标签')
  assert(html.includes('id="spectators"'),'页面应有观战席区域')
- assert(html.includes("send('spectate')"),'座位玩家应可跳到观战席')
+ assert(html.includes("if(!demo&&!s.watch&&lobby)add('去观战席'"),'仅候场可从座位跳到观战席')
+ assert(!html.includes('去观战席后'),'对局中不再提供去观战席确认')
+ assert(html.includes("!s.intro&&['混血儿行动','夜晚'].includes(s.phase)&&s.role==='狼人'"),'狼人前15秒与后30秒选刀交互应一致')
  assert(html.includes("if(!demo&&s.watch&&lobby)")&&html.includes("add('入座'"),'观战玩家应可入座')
  console.log('Batch-12 audio/voice/reveal/spectator UI OK')
 }
 {
- // 观战席：座位自由跳到观战席，房主在观战席也能自定义身份；对局中跳观战由模拟玩家接管
+ // 观战席：候场可从座位跳到观战席，房主在观战席也能自定义身份；对局中不可从座位转到观战席
  const host=api({op:'create',bots:10,name:'房主'}),code=host.code
  const guest=api({op:'join',code,name:'客人'})
  let o=api({op:'custom',code,id:host.id,rev:host.s.rev,target:1})
@@ -969,10 +971,9 @@ console.log('All batch-11 checks OK')
  const back=api({op:'seat',code,id:host.id,rev:on.s.rev,target:0})
  assert(!back.s.watch&&back.s.me===0&&back.s.count===12,'观战席可回到空位')
  const started=api({op:'start',code,id:host.id,rev:back.s.rev})
- const gs=api({op:'spectate',code,id:guest.id,rev:started.s.rev})
- assert(gs.s.watch&&gs.s.me>=12,'对局中也可跳到观战席')
- assert.equal(gs.s.count,12,'对局中转为观战后由模拟玩家接管座位')
- assert(gs.s.seats[1].bot)
+ assert.throws(()=>api({op:'spectate',code,id:guest.id,rev:started.s.rev}),/对局中不能转到观战席/,'对局中不可从座位转到观战席')
+ const gsync=api({op:'sync',code,id:guest.id})
+ assert(!gsync.s.watch&&gsync.s.me<12&&!gsync.s.seats[1].bot,'拒绝后仍留在原座位')
  const other=api({op:'watch',code})
  assert.throws(()=>api({op:'custom',code,id:other.id,rev:other.s.rev,target:1}),/观战不能操作/)
  // 房主在观战席仍可发牌开局
@@ -1016,12 +1017,15 @@ console.log('All batch-11 checks OK')
   go(wolfRole,'pick',9)
   go(seerRole,'pick',7)
   assert.equal(r.answers[wolfRole],9);assert.equal(r.answers[seerRole],7)
+  const wv=view(r,r.ids[wolfRole])
+  assert.equal(wv.phase,'混血儿行动')
+  assert(wv.seats[9].knives&&wv.seats[9].knives.includes(wolfRole+1),'狼人前 15 秒也能看到刀口牌')
   ms+=15000;tick(r);assert.equal(r.phase,'夜晚');assert.equal(r.until-ms,30000)
   assert.equal(r.answers[wolfRole],9,'18 秒阶段切换应保留狼人刀口')
   assert.equal(r.answers[seerRole],7,'18 秒阶段切换应保留预言家查验')
   go(wolfRole,'pick',10);assert.equal(r.answers[wolfRole],10,'48 秒前仍可改刀')
   ms+=30000;tick(r);assert.equal(r.phase,'用药');assert.equal(r.knife,10)
-  console.log('Wolves awake and can knife/talk from 3s through 48s OK')
+  console.log('Wolves awake and consistent UI/knife from 3s through 48s OK')
  }finally{Date.now=real}
 }
 {

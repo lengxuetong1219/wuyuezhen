@@ -217,11 +217,11 @@ body.play{background:#142931;color:white}
 <div class="row"><img id="myPhoto" alt="我的头像" hidden><button id="choose">选择个人头像</button><button id="erase" hidden>移除</button></div><small>头像全桌可见 · 点击自己的头像可查看身份卡</small><input id="nick" maxlength="10" placeholder="你的昵称" aria-label="昵称"><label id="botSettings" hidden>模拟玩家　<select id="botCount" style="background:#211e19;color:#f3d69e;border:1px solid #806335;border-radius:10px;padding:10px;font-size:15px"><option value="0">0 人 · 需 12 位真人</option><option value="1">1 人 · 需 11 位真人</option><option value="2">2 人 · 需 10 位真人</option><option value="3">3 人 · 需 9 位真人</option><option value="4">4 人 · 需 8 位真人</option><option value="5">5 人 · 需 7 位真人</option><option value="6">6 人 · 需 6 位真人</option><option value="7">7 人 · 需 5 位真人</option><option value="8">8 人 · 需 4 位真人</option><option value="9">9 人 · 需 3 位真人</option><option value="10">10 人 · 需 2 位真人</option><option value="11">11 人 · 需 1 位真人</option></select></label><button class="gold" id="create">创建好友房</button>
 <div class="row"><input id="code" maxlength="6" inputmode="numeric" placeholder="六位房号"><button id="join">加入房间</button></div>
 <button id="watch">输入房号后观战</button><button id="resume" hidden>返回上一局</button><button id="demo">单人试玩 · 11 个模拟席位</button>
-<details><summary>本桌约定</summary>四狼、三民、预女猎白各一、混血儿一名。混血儿跟榜样阵营结算，计入民边。狼人可自刀，女巫不可自救，白痴翻牌出局。上警限 10 秒，其余投票（含警徽、放逐、复投）限 15 秒，超时按弃票处理；自爆次日退水/自爆 10 秒、投票 15 秒。上警等待期间不可退水，上警结束进入竞选发言后可随时退水，即时对全场可见。发言结束后留 10 秒退水/自爆窗口，期间可自爆；不操作自动留在警上。投票可自投，警长归票可归两人平票 PK，此时警长票按 1 票计；警长归票不再播报语音。放逐投票到时才统一公布全部票型。每夜 63 秒，前 3 秒留空播闭眼语音；首夜狼人/预言家 3-48 秒（3 秒睁眼即可开麦并选刀），混血儿 3-18 秒，女巫 48-63 秒；次夜狼人/预言家 3-48 秒，女巫 48-63 秒。出局后逐位结算：夜间按号码牌先结算第一位再结算第二位，猎人带走者排第三位；有遗言时先播报请发表遗言，每位出局者（含被放逐、被猎人带走）都有 10 秒技能等待，猎人可在此期间带人（中毒猎人无法发动）；公布死讯单独计时，不占用遗言时间；警长当选与接任各有 2 秒提示。警上只有两名玩家时其中一人自爆，另一人先自动当选警长，再公布出局信息，随后结算遗言与技能。出局玩家可听见狼人夜间语音和其他人发言；新增观战席，可从座位自由转到观战席，观战玩家可旁听狼人夜间语音，房主在观战席也可设置自定义身份。普通发言 120 秒，警长 150 秒，警下剩余 60 秒仍未开过麦自动过麦并移出本局（无遗言/无技能）。警徽移交固定 10 秒，超时撕毁，到时公布结果；胜负条件达成后不再等待技能。白痴翻牌/猎人开枪出局后头像直接亮出底牌，并在头像上方显示底牌身份，不再使用独立文字标记；警上只剩一人立即自动当选警长。榜样仅混血儿可见。警长及放逐各限一次 PK。首次竞选自爆后次日保留名单，10 秒退水或自爆后 15 秒投票，第二次吞徽。</details></section>
+<details><summary>本桌约定</summary>四狼、三民、预女猎白各一、混血儿一名。混血儿跟榜样阵营结算，计入民边。狼人可自刀，女巫不可自救，白痴翻牌出局。上警限 10 秒，其余投票（含警徽、放逐、复投）限 15 秒，超时按弃票处理；自爆次日退水/自爆 10 秒、投票 15 秒。上警等待期间不可退水，上警结束进入竞选发言后可随时退水，即时对全场可见。发言结束后留 10 秒退水/自爆窗口，期间可自爆；不操作自动留在警上。投票可自投，警长归票可归两人平票 PK，此时警长票按 1 票计；警长归票不再播报语音。放逐投票到时才统一公布全部票型。每夜 63 秒，前 3 秒留空播闭眼语音；首夜狼人/预言家 3-48 秒（3 秒睁眼即可开麦并选刀），混血儿 3-18 秒，女巫 48-63 秒；次夜狼人/预言家 3-48 秒，女巫 48-63 秒。出局后逐位结算：夜间按号码牌先结算第一位再结算第二位，猎人带走者排第三位；有遗言时先播报请发表遗言，每位出局者（含被放逐、被猎人带走）都有 10 秒技能等待，猎人可在此期间带人（中毒猎人无法发动）；公布死讯单独计时，不占用遗言时间；警长当选与接任各有 2 秒提示。警上只有两名玩家时其中一人自爆，另一人先自动当选警长，再公布出局信息，随后结算遗言与技能。出局玩家可听见狼人夜间语音和其他人发言；观战席可在开局前（候场）从座位切换，对局中不可转到观战席；观战玩家可旁听狼人夜间语音，房主在观战席也可设置自定义身份。普通发言 120 秒，警长 150 秒，警下剩余 60 秒仍未开过麦自动过麦并移出本局（无遗言/无技能）。警徽移交固定 10 秒，超时撕毁，到时公布结果；胜负条件达成后不再等待技能。白痴翻牌/猎人开枪出局后头像直接亮出底牌，并在头像上方显示底牌身份，不再使用独立文字标记；警上只剩一人立即自动当选警长。榜样仅混血儿可见。警长及放逐各限一次 PK。首次竞选自爆后次日保留名单，10 秒退水或自爆后 15 秒投票，第二次吞徽。</details></section>
 <section id="table" hidden><div class="row"><button id="share">复制邀请</button><button id="read">法官播报 · 开</button><button id="back">回首页</button></div>
 <div id="center"><h2 id="phase"></h2><div id="role"></div><div id="pack" hidden></div><div id="turn"><span id="prompt"></span> <b id="clock"></b></div>
 <details hidden id="admin"><summary>♛　房间管理</summary><small>候场移出后空座可加入。对局中移出玩家由模拟玩家接管。</small><div id="members"></div></details><div id="sequence" class="muted"></div><div id="spectators" class="muted"></div><div id="swapbox" class="row"></div><div id="customBox" hidden></div><small>点头像标记 · 仅自己可见</small><div id="buttons"></div>
-<details><summary>房间规则</summary>预女猎白混 · 双爆吞徽 · 平票一次 PK<br>上警 10 秒（期间不可退水） · 其余投票各 15 秒 · 超时弃票 · 自爆次日退水/自爆 10 秒<br>警长选序和归票各 15 秒 · 归票可归两人平票<br>每夜 63 秒（前 3 秒留空听闭眼语音）<br>首夜：0-3 秒闭眼 → 狼人/预言家 3-48 秒（3 秒即可开麦选刀）→ 混血儿 3-18 秒 → 女巫 48-63 秒<br>其后夜晚：0-3 秒闭眼 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>发言后 10 秒退水/自爆 · 公布死讯单独计时不占遗言时间 · 首日出局 120 秒遗言 + 10 秒技能等待（逐位结算，含放逐/被带走） · 第一天出局均有遗言（含猎人带走） · 警长当选/接任 2 秒提示 · 房主可在候场开启自定义身份（在观战席也可自定义）<br>警徽移交固定 10 秒，期间选择接任者，到时公布（未选/超时默认撕毁） · 警下发言剩余 60 秒仍未开过麦则自动过麦并移出本局（无遗言/无技能） · 达成胜负条件时不再等待技能 · 白痴翻牌/猎人开枪出局后头像亮出底牌并显示底牌身份（不再使用标记）；警上只剩一人立即自动当选警长；警上仅两人时一人自爆则另一人先自动当选，再公布死讯并结算遗言/技能 · 警长归票不再播报语音 · 混血儿的榜样仅本人可见 · 观战席可旁听狼人夜间语音</details><details open><summary>本局记录</summary><div id="log"></div></details></div><div id="grid"></div><div id="dock"><div class="row"><button hidden id="explode">自爆</button><button id="audio">开启收听</button><button id="mic" disabled>开麦</button><button hidden id="done">结束发言</button></div><div id="meter" hidden>麦克风输入 <meter id="level" min="0" max="1" value="0"></meter></div><small id="voiceError" role="status"></small><p id="status" class="muted"></p>
+<details><summary>房间规则</summary>预女猎白混 · 双爆吞徽 · 平票一次 PK<br>上警 10 秒（期间不可退水） · 其余投票各 15 秒 · 超时弃票 · 自爆次日退水/自爆 10 秒<br>警长选序和归票各 15 秒 · 归票可归两人平票<br>每夜 63 秒（前 3 秒留空听闭眼语音）<br>首夜：0-3 秒闭眼 → 狼人/预言家 3-48 秒（3 秒即可开麦选刀）→ 混血儿 3-18 秒 → 女巫 48-63 秒<br>其后夜晚：0-3 秒闭眼 → 狼人/预言家 3-48 秒 → 女巫 48-63 秒<br>发言后 10 秒退水/自爆 · 公布死讯单独计时不占遗言时间 · 首日出局 120 秒遗言 + 10 秒技能等待（逐位结算，含放逐/被带走） · 第一天出局均有遗言（含猎人带走） · 警长当选/接任 2 秒提示 · 房主可在候场开启自定义身份（在观战席也可自定义）<br>警徽移交固定 10 秒，期间选择接任者，到时公布（未选/超时默认撕毁） · 警下发言剩余 60 秒仍未开过麦则自动过麦并移出本局（无遗言/无技能） · 达成胜负条件时不再等待技能 · 白痴翻牌/猎人开枪出局后头像亮出底牌并显示底牌身份（不再使用标记）；警上只剩一人立即自动当选警长；警上仅两人时一人自爆则另一人先自动当选，再公布死讯并结算遗言/技能 · 警长归票不再播报语音 · 混血儿的榜样仅本人可见 · 观战席仅候场可从座位切换，对局中不可转观战；观战席可旁听狼人夜间语音</details><details open><summary>本局记录</summary><div id="log"></div></details></div><div id="grid"></div><div id="dock"><div class="row"><button hidden id="explode">自爆</button><button id="audio">开启收听</button><button id="mic" disabled>开麦</button><button hidden id="done">结束发言</button></div><div id="meter" hidden>麦克风输入 <meter id="level" min="0" max="1" value="0"></meter></div><small id="voiceError" role="status"></small><p id="status" class="muted"></p>
 </div></section><dialog id="judge">
 <form method="dialog"><button style="float:right">完成</button></form><h2>法官播报</h2>
 <button id="toggleRead" class="gold">关闭播报</button>
@@ -555,7 +555,7 @@ async function chooseKnife(target){
  }catch(e){if(seq===knifeSeq&&s.rev===rev){say(e.message);last='';render()}}
 }
 function pick(t,label){
- if(s.phase==='夜晚'&&s.role==='狼人')return chooseKnife(t)
+ if(['混血儿行动','夜晚'].includes(s.phase)&&s.role==='狼人')return chooseKnife(t)
  if(['上警','退水','退水与自爆'].includes(s.phase))return send('pick',t)
  ask(label+'？','确认选择').then(ok=>{if(ok)send('pick',t)})
 }
@@ -759,7 +759,7 @@ function render(){
  for(const [label,op] of [[(s.swap+1)+'号想换座 · 同意','accept'],['拒绝','decline']]){
  const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>send(op,s.swap);$('swapbox').append(btn)
  }}
- const knifeTurn=s.phase==='夜晚'&&s.role==='狼人'&&(s.alive||s.ghostWolf)
+ const knifeTurn=!s.intro&&['混血儿行动','夜晚'].includes(s.phase)&&s.role==='狼人'&&(s.alive||s.ghostWolf)
  const results=seerResults(s)
  $('grid').replaceChildren();$('buttons').replaceChildren()
  if(knifeTurn)add(markMode?'返回选刀':'标记身份',()=>{markMode=!markMode;last='';render()})
@@ -828,7 +828,7 @@ function render(){
  b.prepend(face)
  if(a){
  const act=knifeTurn?null:b.onclick
- b.onclick=()=>markSeat(i,act,lobby?'申请换座':(s.phase==='用药'?'使用毒药':s.phase==='夜晚'&&s.role==='预言家'?'查验':s.phase==='夜晚'?'选择刀口':s.phase==='警长归票'?'归票给此人':s.phase.includes('投')?'投票给此人':'选择此人')+' · '+(i+1)+'号')
+ b.onclick=()=>markSeat(i,act,lobby?'申请换座':(s.phase==='用药'?'使用毒药':['混血儿行动','夜晚'].includes(s.phase)&&s.role==='预言家'?'查验':['混血儿行动','夜晚'].includes(s.phase)?'选择刀口':s.phase==='警长归票'?'归票给此人':s.phase.includes('投')?'投票给此人':'选择此人')+' · '+(i+1)+'号')
  if(marks[i]&&!s.winner)b.querySelector('small').textContent=[a.dead?'出局':'',marks[i],a.tag.includes('警长')?'警长':''].filter(Boolean).join(' ')
  }
  }else b.prepend(b.querySelector('.portrait'))
@@ -879,7 +879,7 @@ function render(){
  if(s.canWithdraw&&s.phase==='竞选发言')add('退水',()=>send('withdraw'),'red')
  if(s.owner&&lobby)add('自定义身份 · '+(s.custom?'开':'关'),()=>send('custom',s.custom?0:1),s.custom?'red':'gold')
  if(s.owner&&lobby&&s.count===12)add('发牌开局',()=>send('start'))
- if(!demo&&!s.watch)add('去观战席',()=>{const go=()=>send('spectate');if(lobby)go();else ask('去观战席后，本局由模拟玩家接管此座位，你仍可旁听。','前往观战席').then(ok=>{if(ok)go()})},lobby?'gold':'red')
+ if(!demo&&!s.watch&&lobby)add('去观战席',()=>send('spectate'),'gold')
  if(!demo&&s.watch&&lobby){const empty=s.seats.findIndex(x=>!x);if(empty>=0)add('入座',()=>send('seat',empty),'gold')}
 
  $('done').hidden=s.speaker!==s.me

@@ -2,6 +2,7 @@ const {randomInt}=require('crypto')
 const {board,check}=require('./rules')
 const all=r=>r.ids.map((_,i)=>i)
 const alive=r=>all(r).filter(i=>!r.dead.includes(i))
+const wolfNight=p=>p==='夜晚'||p==='混血儿行动'
 const seat=i=>(i+1)+'号'
 
 const speeches={'竞选发言':'退水','讨论':'投票','警长 PK 发言':'警长复投','放逐 PK 发言':'放逐复投'}
@@ -123,7 +124,7 @@ function canTalk(r,i){
  if(i>=12)return false
  const c=channel(r,i)
  if(r.phase==='首夜遗言')return r.queue[0]===i
- if(r.dead.includes(i))return r.phase==='夜晚'&&r.roles[i]==='狼人'&&r.blastWolf===i&&!(r.nightAt&&Date.now()<r.nightAt)
+ if(r.dead.includes(i))return wolfNight(r.phase)&&r.roles[i]==='狼人'&&r.blastWolf===i&&!(r.nightAt&&Date.now()<r.nightAt)
  return !!c&&(c!=='发言席'||r.queue[0]===i)
 }
 function timed(r){return ['混血儿行动','夜晚','用药'].includes(r.phase)}
@@ -213,8 +214,8 @@ function blast(r,i){
 function task(r,i){
  const live=alive(r),other=live.filter(j=>j!==i),role=r.roles[i],p=r.phase
  const ask=(prompt,targets=[],buttons=[])=>({prompt,targets,buttons:buttons.map((label,k)=>({label,value:-1-k}))})
- const ghost=p==='夜晚'&&role==='狼人'&&r.blastWolf===i&&r.dead.includes(i)
- if(Object.hasOwn(r.answers,i)&&!(p==='夜晚'&&role==='狼人'))return null
+ const ghost=wolfNight(p)&&role==='狼人'&&r.blastWolf===i&&r.dead.includes(i)
+ if(Object.hasOwn(r.answers,i)&&!(wolfNight(p)&&role==='狼人'))return null
  if(['混血儿行动','夜晚','用药'].includes(p)&&r.nightAt&&Date.now()<r.nightAt)return null
  if(p==='警徽移交'&&i===r.badge)return Object.hasOwn(r.answers,i)?null:ask('移交警徽给存活玩家 · 10 秒后公布',live.filter(j=>j!==i),['撕掉警徽'])
  if(p==='技能等待'&&i===r.shot)return ask('选择带走一名玩家 · 10 秒内',live,['不开枪'])
@@ -252,7 +253,7 @@ function hand(r,j,i){
 function view(r,id,observer=-1){
  const i=r.ids.indexOf(id),b=board(r)
  check(i>=0||observer>=12,'你不在房间内')
- const end=r.phase==='结束',live=alive(r),a=live.includes(i),ghostWolf=!!(i>=0&&r.roles[i]==='狼人'&&r.blastWolf===i&&r.phase==='夜晚'),wolfEyes=a||ghostWolf
+ const end=r.phase==='结束',live=alive(r),a=live.includes(i),ghostWolf=!!(i>=0&&r.roles[i]==='狼人'&&r.blastWolf===i&&wolfNight(r.phase)),wolfEyes=a||ghostWolf
  const wolfHistory=r.roles[i]==='狼人'?(r.history||[]).filter(x=>x.picks).map(({day,to,picks,at})=>({day,to,picks,at})):undefined
  const seeIdol=i>=0&&r.roles[i]==='混血儿'&&r.model>=0
  const log=seeIdol?[...r.log.slice(0,r.idolAt??r.log.length),'混血儿选择 '+seat(r.model)+' 为榜样 · 偶像',...r.log.slice(r.idolAt??r.log.length)]:r.log
@@ -263,7 +264,7 @@ function view(r,id,observer=-1){
  channel:channel(r,i<0?observer:i),mic:i>=0&&canTalk(r,i),speaker:r.queue?.[0]??-1,until:r.until||0,
  blast:a&&r.roles[i]==='狼人'&&!['结束','候场','技能等待','警徽移交','首夜遗言','混血儿行动','夜晚','用药',...HOLD_PHASES].includes(r.phase),
  winner:end?r.winner:'',result:end&&i>=0?(b.camp(r,i)===r.winner?'胜利':'落败'):'',
- seats:all(r).map(j=>({n:j+1,identity:end?r.roles[j]:undefined,camp:end?b.camp(r,j):undefined,cause:r.causes?.[j],pack:i>=0&&j!==i&&r.roles[i]==='狼人'&&r.roles[j]==='狼人',knives:wolfEyes&&r.phase==="夜晚"&&r.roles[i]==="狼人"?live.filter(k=>r.roles[k]==="狼人"&&r.answers[k]===j).concat(r.blastWolf>=0&&r.roles[r.blastWolf]==="狼人"&&!live.includes(r.blastWolf)&&r.answers[r.blastWolf]===j?[r.blastWolf]:[]).map(k=>k+1):undefined,hand:hand(r,j,i),dead:!live.includes(j),tag:[
+ seats:all(r).map(j=>({n:j+1,identity:end?r.roles[j]:undefined,camp:end?b.camp(r,j):undefined,cause:r.causes?.[j],pack:i>=0&&j!==i&&r.roles[i]==='狼人'&&r.roles[j]==='狼人',knives:wolfEyes&&wolfNight(r.phase)&&r.roles[i]==="狼人"?live.filter(k=>r.roles[k]==="狼人"&&r.answers[k]===j).concat(r.blastWolf>=0&&r.roles[r.blastWolf]==="狼人"&&!live.includes(r.blastWolf)&&r.answers[r.blastWolf]===j?[r.blastWolf]:[]).map(k=>k+1):undefined,hand:hand(r,j,i),dead:!live.includes(j),tag:[
  j===i?(r.phase==='上警'&&r.answers[i]===-2?'我·不上警':'我'):'',j===r.badge?'警长':'',hand(r,j,i)==='down'?'退水':hand(r,j,i)==='up'?'上警':'',
  end?r.roles[j]:j===r.fool?'白痴':r.gunners?.includes(j)?'猎人':r.roles[i]==='狼人'&&r.roles[j]==='狼人'?'狼':''
  ].filter(Boolean).join(' '),reveal:(j===r.fool||r.gunners?.includes(j))?r.roles[j]:''}))}
@@ -490,7 +491,7 @@ function act(r,id,e){
  check(Date.now()<r.until,'退水时间已结束')
  return withdraw(r,i)
  }
- if((r.phase==='夜晚'||r.phase==='混血儿行动')&&r.roles[i]==='狼人'){
+ if(wolfNight(r.phase)&&r.roles[i]==='狼人'){
  check(Date.now()<r.until,'狼队行动已结束')
  if(Number.isSafeInteger(e.seq)){
  if(e.seq<= (r.knifeSeq[i]??-1))return

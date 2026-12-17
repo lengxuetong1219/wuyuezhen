@@ -74,14 +74,10 @@ function api(e){
  check(i>=0,'请重新加入房间')
  if(op==='spectate'){
  check(!demo,'模拟局不可切换观战')
+ check(i>=12||r.phase==='候场','对局中不能转到观战席')
  if(i<12){
   const oldName=names[i]||'旅人',oldListen=!!room.listening[i]
-  if(r.phase==='候场'){
-   r.ids[i]=null;names[i]='';seen[i]=0;room.listening[i]=false;r.rev++
-  }else{
-   const bot=token();r.ids[i]=bot;room.robot.add(bot);names[i]='模拟 '+(i+1);seen[i]=0;room.listening[i]=false;r.rev++
-   r.log.push((i+1)+'号转至观战席，模拟玩家接管')
-  }
+  r.ids[i]=null;names[i]='';seen[i]=0;room.listening[i]=false;r.rev++
   inbox.length=0;room.swap=null
   i=sitWatch(id,oldName,oldListen)
  }
