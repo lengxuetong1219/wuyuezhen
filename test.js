@@ -212,7 +212,7 @@ console.log('Random starting seat and directions OK')
 {
 init();r.roles=board(r).roles.slice();vote(()=>5)
 assert(get(5).task.targets.includes(5))
-assert(!get(0).task.targets.includes(0))
+assert(!get(0).task||!get(0).task.targets.includes(0))
 vote(i=>i===4?6:5);assert.equal(r.knife,5)
 vote(()=>-2);assert.equal(r.knife,-1)
 assert.equal(get(5).wolfHistory[0].to,5)
@@ -301,7 +301,7 @@ console.log('Avatar and private team checks OK')
 {
 const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
 const results=new Function(html.slice(html.indexOf('function seerResults'),html.indexOf('function render()'))+';return seerResults')()
-init();r.roles=board(r).roles.slice();vote(()=>5)
+init();r.roles=board(r).roles.slice()
 go(0,'pick',5)
 assert.deepEqual(results(get(0)),{6:'狼人'})
 assert.deepEqual(results(get(2)),{})
@@ -434,6 +434,7 @@ for(const double of [true,false]){
  // 推进到夜晚
  while(r.phase!=='夜晚'&&r.phase!=='结束'){if(r.queue.length){finish();continue}if(r.phase==='警长选序'){go(r.badge,'pick',-1);continue}if(r.phase==='警长归票'){go(r.badge,'pick',-1);continue}if(r.phase==='技能等待'){passSkills();continue}if(r.task&&get(dead).task)go(dead,'pick',-1);else if(get(dead).task)go(dead,'pick',-1);else{r.until=Date.now()-1;tick(r)}}
  if(r.phase==='夜晚'){
+  passIntro()
   const wolf=r.roles.findIndex(x=>x==='狼人')
   assert.equal(get(dead).channel,'狼队','出局玩家夜间应在狼队频道可听')
   assert.equal(get(dead).mic,false,'出局玩家只能听不能说')
@@ -839,11 +840,12 @@ console.log('All batch-8 checks OK')
  const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
  assert(!html.includes('foolTag')&&!html.includes('hunterTag'),'不再使用独立标记渲染')
  assert(html.includes('if(a?.reveal)setPortrait(face,a.reveal)'),'猎人和白痴亮底牌时直接公示身份牌')
- assert(html.includes('if(a.reveal&&!flags.includes(a.reveal))flags.push(a.reveal)'),'公示底牌时同步显示身份名')
- assert(html.includes('revealTag')&&html.includes('rt.textContent=a.reveal'),'翻牌后头像上方应亮出底牌两字')
+ assert(!html.includes('flags.push(a.reveal)'),'不再额外添加翻牌文字标签')
+ assert(!html.includes('revealTag'),'翻牌不再使用独立文字标记')
+ assert(html.includes('||a.reveal){'),'翻牌后头像上方直接显示身份底牌')
  assert(!html.includes('[44,'),'已删除 警长归票X号Y号PK 语音')
  assert(!html.includes('[45,'),'已删除 警长票变为一票 语音')
- assert(html.includes("prefix.push([14,'警长归票 '+s.guide])")||html.includes("[14,"),'仍保留单警长归票语音 14')
+ assert(!html.includes("[14,'警长归票"),'已删除 警长归票X号 语音')
  assert(html.includes("s.phase==='公布死讯'||s.phase==='警徽移交')key=''"),'警徽移交开始时不应提前播报')
  assert(html.includes('mic:!!stream'),'应上报开麦状态')
  console.log('Fool/Hunter badges and voice cleanup OK')
@@ -888,7 +890,7 @@ console.log('All batch-9 checks OK')
  const st=fsx.statSync(__dirname+'/judge/79.mp3')
  assert(st.size>4000,'79 语音应重新编码')
  const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
- assert(html.includes('?jm3'),'音频缓存版本应更新')
+ assert(html.includes('?jm4'),'音频缓存版本应更新')
  assert(html.includes("a.preload='auto'"),'音频预加载减少卡顿')
  console.log('79 audio refresh OK')
 }
@@ -926,8 +928,125 @@ console.log('All batch-10 checks OK')
 }
 {
  const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
- assert(html.includes(".revealTag")&&html.includes("rt.className='revealTag'"),'应渲染底牌文字标签')
- assert(html.includes("rt.textContent=a.reveal"),'底牌标签文字应为猎人/白痴')
- console.log('Batch-11 frontend reveal tag OK')
+ assert(!html.includes('.revealTag'),'不应再渲染独立底牌文字标记')
+ assert(html.includes('||a.reveal){')&&html.includes("bar.textContent=role==='村民'?'平民':role"),'翻牌后应由头像上方的身份底牌展示')
+ console.log('Batch-11 reveal display OK')
 }
 console.log('All batch-11 checks OK')
+
+
+// 第十二批：79 音质再修、删除归票语音 14、翻牌仅显示上方底牌、观战席、狼人 3 秒睁眼开麦刀人、警上两人自爆流程
+{
+ const fsx=require('fs')
+ const st=fsx.statSync(__dirname+'/judge/79.mp3')
+ assert(st.size>6000&&st.size<14000,'79 语音应重新编码为更自然的拉伸版本')
+ const html=fsx.readFileSync(__dirname+'/index.html','utf8')
+ assert(html.includes('?jm4'),'79 音频缓存版本应再次更新')
+ assert(!html.includes("[14,'警长归票"),'不应再播放警长归票 X 号语音')
+ assert(!html.includes('revealTag'),'翻牌不再新增文字标签')
+ assert(html.includes('id="spectators"'),'页面应有观战席区域')
+ assert(html.includes("send('spectate')"),'座位玩家应可跳到观战席')
+ assert(html.includes("if(!demo&&s.watch&&lobby)")&&html.includes("add('入座'"),'观战玩家应可入座')
+ console.log('Batch-12 audio/voice/reveal/spectator UI OK')
+}
+{
+ // 观战席：座位自由跳到观战席，房主在观战席也能自定义身份；对局中跳观战由模拟玩家接管
+ const host=api({op:'create',bots:10,name:'房主'}),code=host.code
+ const guest=api({op:'join',code,name:'客人'})
+ let o=api({op:'custom',code,id:host.id,rev:host.s.rev,target:1})
+ o=api({op:'setrole',code,id:host.id,rev:o.s.rev,target:0,role:'预言家'})
+ assert.equal(o.s.customRoles[0],'预言家')
+ const sp=api({op:'spectate',code,id:host.id,rev:o.s.rev})
+ assert(sp.s.watch&&sp.s.owner&&sp.s.me>=12,'座位玩家应可跳到观战席')
+ assert.equal(sp.s.count,11)
+ assert(sp.s.spectators.some(x=>x.me&&x.name==='房主'))
+ assert(sp.s.customRoles&&sp.s.customRoles[0]==='预言家','房主在观战席仍可查看自定义身份')
+ assert.equal(sp.s.mic,false,'观战玩家不能开麦')
+ const off=api({op:'custom',code,id:host.id,rev:sp.s.rev,target:0})
+ assert.equal(off.s.custom,false,'房主在观战席仍可关闭自定义身份')
+ const on=api({op:'custom',code,id:host.id,rev:off.s.rev,target:1})
+ assert.equal(on.s.custom,true);assert(on.s.customRoles)
+ const back=api({op:'seat',code,id:host.id,rev:on.s.rev,target:0})
+ assert(!back.s.watch&&back.s.me===0&&back.s.count===12,'观战席可回到空位')
+ const started=api({op:'start',code,id:host.id,rev:back.s.rev})
+ const gs=api({op:'spectate',code,id:guest.id,rev:started.s.rev})
+ assert(gs.s.watch&&gs.s.me>=12,'对局中也可跳到观战席')
+ assert.equal(gs.s.count,12,'对局中转为观战后由模拟玩家接管座位')
+ assert(gs.s.seats[1].bot)
+ const other=api({op:'watch',code})
+ assert.throws(()=>api({op:'custom',code,id:other.id,rev:other.s.rev,target:1}),/观战不能操作/)
+ // 房主在观战席仍可发牌开局
+ const boss=api({op:'create',bots:11,name:'老板'}),code2=boss.code
+ let bw=api({op:'spectate',code:code2,id:boss.id,rev:boss.s.rev})
+ assert(bw.s.watch&&bw.s.owner)
+ api({op:'join',code:code2,name:'补位'})
+ bw=api({op:'sync',code:code2,id:boss.id})
+ bw=api({op:'custom',code:code2,id:boss.id,rev:bw.s.rev,target:1})
+ assert(bw.s.custom&&bw.s.customRoles.length===12,'房主在观战席候场可设置自定义身份')
+ bw=api({op:'start',code:code2,id:boss.id,rev:bw.s.rev})
+ assert.equal(bw.s.phase,'混血儿行动');assert(bw.s.watch&&bw.s.owner,'房主在观战席可以发牌开局')
+ console.log('Spectator area, owner watcher custom roles and start OK')
+}
+{
+ // 观战玩家夜间可听狼人语音（仅收听不能开麦）
+ init();r.roles=board(r).roles.slice()
+ assert.equal(view(r,'observer',12).channel,'','天黑 3 秒内仍静音')
+ passIntro()
+ const w=view(r,'observer',12)
+ assert.equal(w.watch,true);assert.equal(w.channel,'狼队','观战玩家夜间应在狼队频道')
+ assert.equal(w.mic,false)
+ const wolf=r.roles.findIndex(x=>x==='狼人')
+ assert.equal(get(wolf).channel,'狼队');assert.equal(get(wolf).mic,true)
+ console.log('Spectator hears wolf night voice OK')
+}
+{
+ // 狼人 3-48 秒睁眼：3 秒即可开麦选刀，18 秒阶段切换保留选择，48 秒前仍可改刀
+ const real=Date.now;let ms=real()
+ try{
+  Date.now=()=>ms
+  init();r.roles=board(r).roles.slice()
+  const wolfRole=r.roles.indexOf('狼人'),seerRole=r.roles.indexOf('预言家'),mixRole=r.roles.indexOf('混血儿')
+  assert.equal(get(wolfRole).channel,'');assert(!get(wolfRole).task)
+  ms+=3000
+  assert.equal(get(wolfRole).channel,'狼队');assert(get(wolfRole).mic,'狼人 3 秒睁眼即可开麦')
+  assert(get(wolfRole).task&&get(wolfRole).task.targets.includes(9),'狼人 3 秒即可选刀')
+  assert(get(seerRole).task,'预言家 3 秒也可查验')
+  assert(get(mixRole).task,'混血儿 3 秒可选榜样')
+  go(mixRole,'pick',mixRole===0?1:0)
+  go(wolfRole,'pick',9)
+  go(seerRole,'pick',7)
+  assert.equal(r.answers[wolfRole],9);assert.equal(r.answers[seerRole],7)
+  ms+=15000;tick(r);assert.equal(r.phase,'夜晚');assert.equal(r.until-ms,30000)
+  assert.equal(r.answers[wolfRole],9,'18 秒阶段切换应保留狼人刀口')
+  assert.equal(r.answers[seerRole],7,'18 秒阶段切换应保留预言家查验')
+  go(wolfRole,'pick',10);assert.equal(r.answers[wolfRole],10,'48 秒前仍可改刀')
+  ms+=30000;tick(r);assert.equal(r.phase,'用药');assert.equal(r.knife,10)
+  console.log('Wolves awake and can knife/talk from 3s through 48s OK')
+ }finally{Date.now=real}
+}
+{
+ // 警上仅两名玩家时其中一人自爆：另一人先自动当选警长 → 公布死讯 → 遗言 → 技能等待
+ init();r.roles=board(r).roles.slice()
+ r.roles[0]='狼人';r.roles[5]='村民'
+ r.day=1;r.phase='竞选发言';r.rev++;r.badge=-1;r.candidates=[0,1];r.off=[2,3,4,5,6,7,8,9,10,11];r.knife=5;r.toxic=-1;r.dead=[];r.answers={};r.queue=[];r.until=Date.now()+15000
+ assert(get(0).blast)
+ go(0,'blast')
+ assert.equal(r.phase,'警长当选','应先自动当选警长')
+ assert.equal(r.badge,1);assert.deepEqual(r.candidates,[])
+ assert(r.until-Date.now()>1900&&r.until-Date.now()<=2000,'自动当选应留 2 秒')
+ assert(r.log.some(x=>x.includes('2号当选警长')))
+ assert(r.dead.includes(0)&&!r.dead.includes(5),'尚未公布死讯')
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'公布死讯','当选后应公布出局信息')
+ assert.deepEqual(r.dawnOut,[5]);assert.equal(r.badge,1)
+ r.until=Date.now()-1;tick(r)
+ assert.equal(r.phase,'首夜遗言','公布死讯后应进入遗言结算')
+ assert.equal(r.victim,5);assert.deepEqual(r.queue,[5])
+ go(5,'advance')
+ assert.equal(r.phase,'技能等待','遗言后应有技能发动等待')
+ assert.equal(r.victim,5);assert.equal(r.shot,-1)
+ r.until=Date.now()-1;tick(r)
+ assert.notEqual(r.phase,'技能等待')
+ console.log('Two-candidate blast: auto-elect -> announce -> words -> skill OK')
+}
+console.log('All batch-12 checks OK')

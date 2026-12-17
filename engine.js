@@ -107,19 +107,23 @@ function withdraw(r,i){
 function channel(r,i){
  if(HOLD_PHASES.includes(r.phase))return ''
  if(r.phase==='首夜遗言')return '发言席'
- if(i>=12)return speeches[r.phase]?'发言席':['候场','结束'].includes(r.phase)?'大厅':''
- if(r.phase==='结束'||r.phase==='候场')return '大厅'
  const night=['混血儿行动','夜晚','用药'].includes(r.phase)
+ const dark=night&&r.nightAt&&Date.now()<r.nightAt
+ if(i>=12){
+  if(night)return dark?'':'狼队'
+  return speeches[r.phase]?'发言席':['候场','结束'].includes(r.phase)?'大厅':''
+ }
+ if(r.phase==='结束'||r.phase==='候场')return '大厅'
  if(r.dead.includes(i))return night?'狼队':'发言席'
  if(speeches[r.phase])return '发言席'
- if(r.phase==='夜晚'&&r.roles[i]==='狼人')return '狼队'
+ if((r.phase==='夜晚'||r.phase==='混血儿行动')&&r.roles[i]==='狼人')return dark?'':'狼队'
  return ''
 }
 function canTalk(r,i){
  if(i>=12)return false
  const c=channel(r,i)
  if(r.phase==='首夜遗言')return r.queue[0]===i
- if(r.dead.includes(i))return r.phase==='夜晚'&&r.roles[i]==='狼人'&&r.blastWolf===i
+ if(r.dead.includes(i))return r.phase==='夜晚'&&r.roles[i]==='狼人'&&r.blastWolf===i&&!(r.nightAt&&Date.now()<r.nightAt)
  return !!c&&(c!=='发言席'||r.queue[0]===i)
 }
 function timed(r){return ['混血儿行动','夜晚','用药'].includes(r.phase)}
@@ -153,7 +157,11 @@ function tick(r){
  const i=r.roles.indexOf('混血儿'),others=alive(r).filter(j=>j!==i)
  board(r).onPick(r,i,others[randomInt(others.length)])
  }
- phase(r,'夜晚');r.until=end+30000
+ const keep={},seq={...r.knifeSeq}
+ for(const j of all(r))if(['狼人','预言家'].includes(r.roles[j])&&Object.hasOwn(r.answers,j))keep[j]=r.answers[j]
+ phase(r,'夜晚')
+ Object.assign(r.answers,keep);r.knifeSeq={...r.knifeSeq,...seq}
+ r.until=end+30000
  }else if(r.phase==='夜晚'){resolve(r);if(r.phase==='用药')r.until=end+15000}
  else resolve(r)
  }
@@ -177,10 +185,20 @@ function tick(r){
 }
 function blast(r,i){
  const race=chief(r.phase)||['退水','退水与自爆','上警'].includes(r.phase)
+ const electionRace=race||['警长投票','警长复投'].includes(r.phase)
+ const wasCandidate=(r.candidates||[]).includes(i),before=(r.candidates||[]).length
  r.log.push(seat(i)+'狼人自爆')
  ;(r.causes??={})[i]='自爆';record(r,'自爆',i);r.dead.push(i);r.blastWolf=i
  r.withdrawn=(r.withdrawn||[]).filter(j=>j!==i);r.candidates=r.candidates.filter(j=>j!==i)
- if(race){
+ if(electionRace){
+ const left=r.candidates.filter(j=>!r.dead.includes(j))
+ if(wasCandidate&&before===2&&left.length===1){
+  const to=left[0]
+  r.candidates=[];r.withdrawn=[];r.again=false;r.blasts=0;r.resumePK=false
+  record(r,'当选警长',null,to)
+  r.badge=to;r.log.push(seat(to)+'当选警长')
+  phase(r,'警长当选');r.until=Date.now()+2000;return
+ }
  r.blasts=(r.blasts||0)+1
  r.again=r.blasts===1
  if(r.again){
@@ -208,7 +226,7 @@ function task(r,i){
  return ask('选择归票对象 · 仅建议',other,['不归票','归两人平票'])
  }
  if(p==='混血儿行动'&&role==='混血儿')return ask('选择榜样 · 超时随机指定',other)
- if(p==='夜晚'){
+ if(p==='夜晚'||p==='混血儿行动'){
  const rule=board(r).night.find(a=>a.role===role&&!a.first)
  if(role==='狼人'&&rule)return ask((r.answers[i]>=0?'已选 '+seat(r.answers[i]):'点头像选刀口')+' · 倒计时结束前可改刀',live)
  if(rule)return ask(rule.prompt,other)
@@ -409,13 +427,14 @@ function ballot(r,entries){
  deaths(r,[t],'夜晚')
 }
 function act(r,id,e){
- const b=board(r),i=r.ids.indexOf(id),n=r.ids.length
+ const b=board(r),i=r.ids.indexOf(id),n=r.ids.length,owner=r.owner||r.ids[0]
  if(e.op==='join'){
  if(i>=0)return
  check(r.phase==='候场'&&n<b.roles.length,'已开局或满员')
  r.ids.push(id);return
  }
- check(i>=0&&e.rev===r.rev)
+ const lobby=e.op==='custom'||e.op==='setrole'||e.op==='start'
+ check((i>=0||(lobby&&id===owner&&r.phase==='候场'))&&e.rev===r.rev)
  if(e.op==='custom'){
  check(id===(r.owner||r.ids[0])&&r.phase==='候场','仅房主可在开局前设置自定义身份')
  r.custom=!!e.target
@@ -471,7 +490,7 @@ function act(r,id,e){
  check(Date.now()<r.until,'退水时间已结束')
  return withdraw(r,i)
  }
- if(r.phase==='夜晚'&&r.roles[i]==='狼人'){
+ if((r.phase==='夜晚'||r.phase==='混血儿行动')&&r.roles[i]==='狼人'){
  check(Date.now()<r.until,'狼队行动已结束')
  if(Number.isSafeInteger(e.seq)){
  if(e.seq<= (r.knifeSeq[i]??-1))return

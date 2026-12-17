@@ -11,7 +11,7 @@ function bots(r,robot){
  act(r,r.ids[who],{op:'advance',rev:r.rev});continue
  }
  if(['退水','退水与自爆'].includes(r.phase))return
- if(r.phase==='夜晚'){
+ if(r.phase==='夜晚'||r.phase==='混血儿行动'){
  const wolves=r.ids.map((_,i)=>i).filter(i=>r.roles[i]==='狼人'&&(!r.dead.includes(i)||r.blastWolf===i))
  const humans=wolves.filter(i=>!robot.has(r.ids[i]))
  const votes=humans.map(i=>r.answers[i]).filter(v=>v>=0)
@@ -21,7 +21,7 @@ function bots(r,robot){
  for(const j of wolves)if(robot.has(r.ids[j])&&target!=null&&target>=0&&r.answers[j]!==target)
  act(r,r.ids[j],{op:'pick',rev:r.rev,target})
  }
- const i=r.ids.findIndex((id,j)=>robot.has(id)&&!(r.phase==='夜晚'&&r.roles[j]==='狼人')&&view(r,id).task)
+ const i=r.ids.findIndex((id,j)=>robot.has(id)&&!((r.phase==='夜晚'||r.phase==='混血儿行动')&&r.roles[j]==='狼人')&&view(r,id).task)
  if(i<0)return
  let a=view(r,r.ids[i]).task
  let target=a.targets[0]??-1
@@ -51,13 +51,20 @@ function api(e){
  const {watchers}=room
  if(!demo)while(r.ids.length<12)r.ids.push(null)
  if(room.removed.has(id))return {removed:true}
+ function sitWatch(who,name,listen=false){
+ check(!demo,'模拟局不可观战')
+ let k=watchers.indexOf(null)
+ if(k<0){check(watchers.length<40,'暂时无法观战');k=watchers.push(who)-1}else watchers[k]=who
+ const at=12+k
+ names[at]=name||'旅人';seen[at]=Date.now();room.listening[at]=!!listen
+ return at
+ }
  let i=typeof id==='string'?r.ids.indexOf(id):-1
  if(i<0&&typeof id==="string"&&watchers.includes(id))i=12+watchers.indexOf(id)
  if(i<0&&['join','watch'].includes(op)){
  id=token()
  if(op==='watch'){
- check(!demo&&watchers.length<40,'暂时无法观战')
- i=12+watchers.push(id)-1
+ i=sitWatch(id,'旅人')
  }else{
  i=r.ids.indexOf(null)
  check(i>=0&&r.phase==='候场','满员或已开局，请选择观战')
@@ -65,6 +72,20 @@ function api(e){
  }
  }
  check(i>=0,'请重新加入房间')
+ if(op==='spectate'){
+ check(!demo,'模拟局不可切换观战')
+ if(i<12){
+  const oldName=names[i]||'旅人',oldListen=!!room.listening[i]
+  if(r.phase==='候场'){
+   r.ids[i]=null;names[i]='';seen[i]=0;room.listening[i]=false;r.rev++
+  }else{
+   const bot=token();r.ids[i]=bot;room.robot.add(bot);names[i]='模拟 '+(i+1);seen[i]=0;room.listening[i]=false;r.rev++
+   r.log.push((i+1)+'号转至观战席，模拟玩家接管')
+  }
+  inbox.length=0;room.swap=null
+  i=sitWatch(id,oldName,oldListen)
+ }
+ }
  if(['kick','transfer'].includes(op)){
  check(!demo&&id===r.owner,'仅房主可以管理房间')
  const j=e.target
@@ -151,7 +172,11 @@ function api(e){
  if(q.length<120)q.push({from:i,rev:r.rev,desc:d,key:String(e.key).slice(0,50)})
  return {}
  }
- if(['pick','start','advance','blast','withdraw','custom','setrole'].includes(op)){check(i<12,'观战不能操作');act(r,id,e);if(op==='start')room.swap=null}
+ if(['pick','start','advance','blast','withdraw','custom','setrole'].includes(op)){
+ const boss=['custom','setrole','start'].includes(op)&&id===r.owner
+ check(i<12||boss,'观战不能操作')
+ act(r,id,e);if(op==='start')room.swap=null
+ }
  if(room.robot.size&&r.phase!=='候场')bots(r,room.robot)
  if(op==='pick'&&e.quick)return {ok:true}
  const s=view(r,id,i);s.round=r.round||1
@@ -163,6 +188,7 @@ function api(e){
  })
  s.bots=room.robot.size;s.owner=r.owner===id;s.count=r.ids.filter(Boolean).length;s.swap=room.swap?.to===i?room.swap.from:null;s.pending=room.swap?.from===i
  s.audience=watchers.filter((v,k)=>v&&Date.now()-seen[12+k]<15000).length
+ s.spectators=watchers.map((v,k)=>({name:names[12+k]||'旅人',online:!!v&&Date.now()-seen[12+k]<30000,me:v===id})).filter(x=>x.online)
  const photos={}
  s.seats.forEach((a,j)=>{if(!r.ids[j]){s.seats[j]=null;return}const pic=room.photos.get(r.ids[j]);if(pic){a.pic=pic.key;if(!Array.isArray(e.cached)||!e.cached.includes(pic.key))photos[pic.key]=pic.data}a.name=names[j];if(r.ids[j]===r.owner)a.tag+=" 房主";a.bot=room.robot.has(r.ids[j]);a.online=a.bot||Date.now()-seen[j]<23000;a.peer=!!room.listening[j]&&!demo&&a.online&&!!s.channel&&channel(r,j)===s.channel})
  s.listeners=watchers.map((v,k)=>({peer:!!v&&room.listening[k+12]===true&&Date.now()-seen[k+12]<10000&&!!s.channel&&s.channel===channel(r,k+12)}))
